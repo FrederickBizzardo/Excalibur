@@ -1,5 +1,6 @@
 mod fs;
 mod git;
+mod runner;
 mod terminal;
 
 use tauri::menu::{Menu, MenuItemBuilder, SubmenuBuilder};
@@ -63,6 +64,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .fullscreen()
         .build()?;
 
+    let run = SubmenuBuilder::new(app, "Run")
+        .item(&item(app, "run-file", "Run File", Some("F5"))?)
+        .item(&item(app, "run-stop", "Stop Running", Some("CmdOrCtrl+Period"))?)
+        .separator()
+        .item(&item(app, "run-check", "Check Requirements…", None)?)
+        .build()?;
+
     let git = SubmenuBuilder::new(app, "Git")
         .item(&item(app, "git-init", "Initialize Repository", None)?)
         .item(&item(app, "git-clone", "Clone Repository…", None)?)
@@ -92,6 +100,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     menu.append(&file)?;
     menu.append(&edit)?;
     menu.append(&view)?;
+    menu.append(&run)?;
     menu.append(&git)?;
     menu.append(&window)?;
     Ok(menu)
@@ -111,6 +120,7 @@ pub fn run() {
             terminal::pty_write,
             terminal::pty_resize,
             terminal::pty_kill,
+            runner::run_prepare,
             fs::fs_read_dir,
             fs::fs_read_file,
             fs::fs_write_file,

@@ -472,3 +472,41 @@ body.is-ready [data-split] .ch {
 .toast { white-space: pre-line; }
 
 .gcommit .m > span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ================================================================ run button + requirements */
+.run-btn {
+  --lc: var(--accent);
+  flex: 0 0 auto; display: flex; align-items: center; gap: 7px; height: 28px; white-space: nowrap; overflow: hidden;
+  max-width: 0; padding: 0; margin-right: 0; opacity: 0; border: 0 solid transparent; border-radius: 9px; pointer-events: none;
+  font: inherit; font-size: 12px; color: var(--lc); cursor: pointer;
+  background: color-mix(in srgb, var(--lc) 14%, transparent);
+  transition: max-width .55s var(--ease-out), opacity .35s, padding .55s var(--ease-out), margin .55s var(--ease-out), transform .2s var(--ease-out), background-color .2s, border-color .3s;
+}
+.run-btn[data-show="true"] { max-width: 190px; padding: 0 12px 0 10px; margin-right: 4px; opacity: 1; border-width: 1px; border-color: color-mix(in srgb, var(--lc) 38%, transparent); pointer-events: auto; }
+.run-btn:hover { background: color-mix(in srgb, var(--lc) 26%, transparent); transform: scale(.96); }
+.run-btn:active { transform: scale(.9); }
+.run-btn svg { width: 12px; height: 12px; fill: currentColor; flex: 0 0 auto; transition: transform .35s var(--ease-spring); }
+.run-btn:hover svg { transform: translateX(2px) scale(1.15); }
+.run-btn.checking { pointer-events: none; }
+.run-btn.checking svg { animation: ex-run-pulse .7s ease-in-out infinite alternate; }
+@keyframes ex-run-pulse { from { opacity: 1; transform: scale(1); } to { opacity: .35; transform: scale(.8); } }
+
+.modal.wide { width: 460px; }
+.req { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; }
+.req li { display: flex; gap: 11px; padding: 10px 12px; border-radius: 10px; background: var(--bg-deep); border: 1px solid var(--line-soft); animation: ex-fade .35s both; }
+.req li:nth-child(2) { animation-delay: .05s; } .req li:nth-child(3) { animation-delay: .1s; }
+.req li > i { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; position: relative; background: rgba(154, 206, 138, .16); }
+.req li.ok > i::after { content: ''; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border: solid #9ECE8A; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+.req li.miss { border-color: rgba(240, 119, 127, .4); }
+.req li.miss > i { background: rgba(240, 119, 127, .16); }
+.req li.miss > i::before, .req li.miss > i::after { content: ''; position: absolute; left: 7px; top: 3.5px; width: 1.6px; height: 9px; background: var(--danger); border-radius: 2px; transform: rotate(45deg); }
+.req li.miss > i::after { transform: rotate(-45deg); }
+.req li > div { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.req b { font-family: 'JetBrains-Bold', monospace; font-weight: normal; font-size: 12px; color: var(--text-hi); }
+.req span { font-size: 11px; color: var(--text); line-height: 1.5; word-break: break-word; }
+.req em { font-style: normal; font-size: 10.5px; color: #6f6f6f; word-break: break-all; }
+.req .inst { flex-direction: row; align-items: center; gap: 8px; margin-top: 4px; padding: 6px 6px 6px 10px; border-radius: 8px; background: #161616; }
+.req .inst code { flex: 1; min-width: 0; font-family: 'JetBrains-Regular', monospace; font-size: 11px; color: #cfc2ff; white-space: pre-wrap; word-break: break-all; user-select: all; }
+.req .inst button { flex: 0 0 auto; font: inherit; font-size: 10.5px; color: var(--text); background: var(--raise); border: 1px solid var(--line-soft); border-radius: 6px; padding: 3px 9px; cursor: pointer; transition: background-color .2s, transform .2s var(--ease-out); }
+.req .inst button:hover { background: var(--raise-2); color: var(--text-hi); transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .run-btn, .run-btn svg, .req li { transition: none !important; animation: none !important; } }

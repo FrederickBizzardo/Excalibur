@@ -14,15 +14,55 @@
   /* ------------------------------------------------------------ icons */
   const CHEV = '<svg class="chev" viewBox="0 0 12 12"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
   const FOLDER = '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="#8a8a8a" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z"/></svg>';
-  const EXT_COLOR = {
-    js: '#E5C07B', mjs: '#E5C07B', cjs: '#E5C07B', jsx: '#E5C07B', ts: '#6FCFCF', tsx: '#6FCFCF',
-    html: '#F0777F', htm: '#F0777F', css: '#7AA2F7', scss: '#E58AAE', json: '#9ECE8A', md: '#ACACAC',
-    py: '#B79CFF', java: '#F59E7C', c: '#7FB5E8', h: '#7FB5E8', cpp: '#7FB5E8', hpp: '#7FB5E8', rs: '#E58AAE',
-    go: '#6FCFCF', svg: '#F59E7C', png: '#9ECE8A', jpg: '#9ECE8A', toml: '#8a8a8a', yml: '#8a8a8a', yaml: '#8a8a8a', sh: '#9ECE8A',
+  // Languages get a coloured badge with their letters; media and other formats get a drawn glyph.
+  const G_GREEN = '#9ECE8A', G_RED = '#F0777F', G_YEL = '#E5C07B', G_ORG = '#F59E7C', G_BLUE = '#7FB5E8', G_PUR = '#B79CFF', G_TEAL = '#6FCFCF', G_PINK = '#E58AAE', G_GREY = '#8a8a8a';
+  const BADGES = {
+    js: ['JS', G_YEL], mjs: ['JS', G_YEL], cjs: ['JS', G_YEL], jsx: ['JSX', G_YEL, 5], ts: ['TS', G_TEAL], tsx: ['TSX', G_TEAL, 5],
+    py: ['Py', G_PUR], pyw: ['Py', G_PUR], ipynb: ['Nb', G_ORG], java: ['Jv', G_ORG], jar: ['Jar', G_ORG, 5], kt: ['Kt', G_PUR], swift: ['Sw', G_ORG],
+    c: ['C', G_BLUE], h: ['H', G_BLUE], cpp: ['C+', G_BLUE], cc: ['C+', G_BLUE], hpp: ['H+', G_BLUE], cs: ['C#', G_GREEN],
+    rs: ['Rs', G_PINK], go: ['Go', G_TEAL], rb: ['Rb', G_RED], php: ['PHP', G_PUR, 5], lua: ['Lu', G_BLUE], dart: ['Da', G_TEAL], r: ['R', G_BLUE], scala: ['Sc', G_RED],
+    html: ['<>', G_RED], htm: ['<>', G_RED], xml: ['<>', G_ORG], vue: ['Vu', G_GREEN], svelte: ['Sv', G_ORG],
+    css: ['#', G_BLUE, 8], scss: ['Sc', G_PINK], sass: ['Sa', G_PINK], less: ['Ls', G_BLUE],
+    json: ['{}', G_GREEN, 7.4], jsonc: ['{}', G_GREEN, 7.4], md: ['M↓', G_GREY, 6], mdx: ['M↓', G_GREY, 6],
+    sh: ['>_', G_GREEN, 6], bash: ['>_', G_GREEN, 6], zsh: ['>_', G_GREEN, 6], fish: ['>_', G_GREEN, 6], ps1: ['>_', G_BLUE, 6], bat: ['>_', G_GREY, 6],
+    sql: ['SQL', G_BLUE, 5], pdf: ['PDF', G_RED, 5], ttf: ['Aa', G_GREY, 7], otf: ['Aa', G_GREY, 7], woff: ['Aa', G_GREY, 7], woff2: ['Aa', G_GREY, 7],
+    exe: ['01', G_GREY, 6.4], dll: ['01', G_GREY, 6.4], so: ['01', G_GREY, 6.4], dylib: ['01', G_GREY, 6.4], bin: ['01', G_GREY, 6.4], o: ['01', G_GREY, 6.4], dmg: ['01', G_GREY, 6.4], app: ['01', G_GREY, 6.4],
   };
+  const ICON_BY_KIND = {
+    image: ['<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="5.7" cy="6.5" r="1.1"/><path d="M2.4 12l3.6-3.6 2.4 2.4 2-2 3.2 3.2"/>', G_GREEN],
+    video: ['<rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="M6.9 6.1v3.8l3.2-1.9z" fill="currentColor"/>', G_RED],
+    audio: ['<path d="M6 11.6V4.2l6-1.6v7.2"/><circle cx="4.6" cy="11.6" r="1.5"/><circle cx="10.6" cy="9.8" r="1.5"/>', G_YEL],
+    archive: ['<path d="M9.5 2H5A1.5 1.5 0 0 0 3.5 3.5v9A1.5 1.5 0 0 0 5 14h6a1.5 1.5 0 0 0 1.5-1.5V5L9.5 2z"/><path d="M7 3.2h1.6M7 5h1.6M7 6.8h1.6"/><rect x="6.4" y="8.4" width="2.8" height="3" rx=".8"/>', G_ORG],
+    data: ['<ellipse cx="8" cy="4.5" rx="5" ry="1.9"/><path d="M3 4.5v7c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-7M3 8c0 1 2.2 1.9 5 1.9s5-.9 5-1.9"/>', G_BLUE],
+    config: ['<path d="M2.5 5h4.2M10.3 5h3.2M2.5 11h2.7M8.8 11h4.7"/><circle cx="8.5" cy="5" r="1.7"/><circle cx="7" cy="11" r="1.7"/>', G_GREY],
+    text: ['<path d="M9.5 2H5A1.5 1.5 0 0 0 3.5 3.5v9A1.5 1.5 0 0 0 5 14h6a1.5 1.5 0 0 0 1.5-1.5V5L9.5 2z"/><path d="M9.5 2v3h3M6 8h4.2M6 10.4h4.2"/>', G_GREY],
+    git: ['<path d="M8 2.2 13.8 8 8 13.8 2.2 8z"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/>', G_ORG],
+    lock: ['<rect x="3.5" y="7" width="9" height="6.5" rx="1.6"/><path d="M5.6 7V5.4a2.4 2.4 0 0 1 4.8 0V7"/>', G_GREY],
+    page: ['<path d="M9.5 2H5A1.5 1.5 0 0 0 3.5 3.5v9A1.5 1.5 0 0 0 5 14h6a1.5 1.5 0 0 0 1.5-1.5V5L9.5 2z"/><path d="M9.5 2v3h3"/>', '#707070'],
+  };
+  const KIND_OF = {};
+  const kind = (k, list) => list.split(' ').forEach((e) => { KIND_OF[e] = k; });
+  kind('image', 'png jpg jpeg gif webp bmp ico icns svg avif tiff tif heic psd ai fig sketch');
+  kind('video', 'mp4 mov mkv avi webm m4v wmv flv mpg mpeg 3gp');
+  kind('audio', 'mp3 wav flac aac ogg m4a aiff opus mid midi');
+  kind('archive', 'zip tar gz tgz bz2 xz 7z rar zst iso');
+  kind('data', 'csv tsv xlsx xls db sqlite sqlite3 parquet numbers');
+  kind('config', 'yml yaml toml ini env conf cfg properties editorconfig plist');
+  kind('text', 'txt log rtf doc docx odt pages');
+  kind('lock', 'lock pem key crt cer');
+  const NAME_KIND = { '.gitignore': 'git', '.gitattributes': 'git', '.gitmodules': 'git', '.env': 'config', dockerfile: 'config', makefile: 'config', license: 'text', readme: 'text', 'package-lock.json': 'lock', 'cargo.lock': 'lock', 'bun.lockb': 'lock' };
+
   function fileIcon(name) {
-    const c = EXT_COLOR[P.ext(name)] || '#707070';
-    return `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.4" stroke-linejoin="round"><path d="M9.5 2H5A1.5 1.5 0 0 0 3.5 3.5v9A1.5 1.5 0 0 0 5 14h6a1.5 1.5 0 0 0 1.5-1.5V5L9.5 2z"/><path d="M9.5 2v3h3"/></svg>`;
+    const lower = name.toLowerCase();
+    const ext = P.ext(name).toLowerCase();
+    const svg = (inner, c) => `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color:${c}">${inner}</svg>`;
+    const badge = ([label, c, size]) => svg(`<rect x="1.6" y="2.2" width="12.8" height="11.6" rx="3.2" fill="${c}" fill-opacity=".16" stroke-width="1.2"/><text x="8" y="${size && size < 7 ? 10.6 : 11}" text-anchor="middle" font-size="${size || 6.6}" font-weight="700" font-family="JetBrains-Bold, monospace" fill="${c}" stroke="none">${label.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</text>`, c);
+    if (NAME_KIND[lower]) { const [g, c] = ICON_BY_KIND[NAME_KIND[lower]]; return svg(g, c); }
+    if (BADGES[ext]) return badge(BADGES[ext]);
+    const k = KIND_OF[ext];
+    if (k) { const [g, c] = ICON_BY_KIND[k]; return svg(g, c); }
+    const [g, c] = ICON_BY_KIND.page;
+    return svg(g, c);
   }
 
   /* ------------------------------------------------------------ rendering */

@@ -13,6 +13,11 @@
   let started = false;
   let fit = null;
   let term = null;
+  let ptyId = null;
+  let spawnedAt = 0;
+  let onReady;
+  const ready = new Promise((r) => { onReady = r; });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function visible() { return pane.dataset.open === 'true'; }
 
@@ -33,6 +38,23 @@
       }
     },
     toggle() { this.set(!visible()); },
+    // Types a command into the shell and presses Enter. Whatever was running (or half typed) is interrupted first.
+    async run(text) {
+      if (!window.__TAURI__) throw new Error('The terminal is only available in the desktop app.');
+      if (!visible()) this.set(true);
+      await Promise.race([ready, sleep(8000)]);
+      if (ptyId === null) throw new Error('The terminal did not start.');
+      const { invoke } = window.__TAURI__.core;
+      // a shell that is still loading its profile must not be interrupted
+      const age = Date.now() - spawnedAt;
+      if (age < 2000) await sleep(2000 - age);
+      else { await invoke('pty_write', { id: ptyId, data: '\x03' }); await sleep(160); }
+      await invoke('pty_write', { id: ptyId, data: text + '\r' });
+      setTimeout(() => term && term.focus(), 200);
+    },
+    interrupt() {
+      if (ptyId !== null) window.__TAURI__.core.invoke('pty_write', { id: ptyId, data: '\x03' });
+    },
   };
 
   btn.addEventListener('click', () => EX.terminal.toggle());
@@ -80,6 +102,7 @@
       refit();
 
       const id = await invoke('pty_spawn', { cols: term.cols, rows: term.rows, cwd: EX.cwd });
+      ptyId = id; spawnedAt = Date.now(); onReady();
 
       const unlisten = [
         await listen('pty-data', (e) => { if (e.payload.id === id) term.write(e.payload.data); }),

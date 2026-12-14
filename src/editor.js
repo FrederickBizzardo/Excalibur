@@ -18,6 +18,8 @@
     { id: 'rust', label: 'Rust', color: '#E58AAE', ext: ['rs'] },
   ];
   const DEFAULT_EXT = { plaintext: 'txt', html: 'html', css: 'css', javascript: 'js', typescript: 'ts', json: 'json', python: 'py', java: 'java', cpp: 'cpp', rust: 'rs' };
+  // languages that can be executed (HTML / CSS / JSON / plain text are not programs)
+  const RUNNABLE = { javascript: 1, typescript: 1, python: 1, java: 1, cpp: 1, rust: 1 };
   EX.langForPath = (p) => langForPath(p);
   const langById = (id) => LANGS.find((l) => l.id === id) || LANGS[0];
   const langForPath = (p) => {
@@ -616,6 +618,17 @@
         label.classList.remove('swap'); void label.offsetWidth; label.classList.add('swap');
       }
       btn.style.setProperty('--lc', l.color);
+      const rb = document.getElementById('runBtn');
+      if (rb) {
+        const can = !!RUNNABLE[id];
+        rb.style.setProperty('--lc', l.color);
+        rb.dataset.show = String(can);
+        rb.tabIndex = can ? 0 : -1;
+        if (can) {
+          document.getElementById('runLabel').textContent = 'Run ' + l.label;
+          rb.title = 'Run ' + l.label + ' (F5)';
+        }
+      }
       card.querySelectorAll('.lang-item').forEach((b) => b.classList.toggle('sel', b.dataset.id === id));
     }
     const openCard = () => { card.classList.add('open'); btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); };
@@ -628,9 +641,53 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); }, true);
     editor.onDidFocusEditorText(closeCard);
 
+
+    /* ---- run the active file (checks the toolchain first, then uses the terminal) ---- */
+    let running = false;
+    async function runActive(checkOnly = false) {
+      const t = active;
+      if (!t || running) return;
+      const lang = t.model.getLanguageId();
+      if (!RUNNABLE[lang]) { EX.toast(langById(lang).label + ' files can\u2019t be run \u2014 pick a programming language first', 'error'); return; }
+      if (!window.__TAURI__) { EX.toast('Running programs needs the desktop app', 'error'); return; }
+      running = true;
+      const rb = document.getElementById('runBtn');
+      rb.classList.add('checking');
+      try {
+        for (;;) {
+          // 1. is everything this language needs installed? (before saving or running anything)
+          const guess = t.path || ((EX.root ? EX.root + '/' : '') + 'Untitled.' + (DEFAULT_EXT[lang] || 'txt'));
+          const plan = await EX.invoke('run_prepare', { lang, path: guess });
+          if (!plan.ok) {
+            if (plan.note) { EX.toast(plan.note, 'error'); return; }
+            rb.classList.remove('checking');
+            const again = await EX.requirements(plan);
+            rb.classList.add('checking');
+            if (again === 'retry') continue;
+            return;
+          }
+          if (checkOnly) { rb.classList.remove('checking'); await EX.requirements(plan); return; }
+          // 2. the program on disk must be what is in the editor
+          if (!t.path || t.dirty) { if (!(await save(t))) return; }
+          // 3. build the final command for the real path and run it in the terminal
+          const real = await EX.invoke('run_prepare', { lang, path: t.path });
+          if (!real.ok || !real.command) { await EX.requirements(real); return; }
+          await EX.terminal.run(real.command);
+          return;
+        }
+      } catch (err) {
+        EX.toast('Could not run: ' + err, 'error');
+      } finally {
+        running = false;
+        rb.classList.remove('checking');
+      }
+    }
+    document.getElementById('runBtn').addEventListener('click', () => runActive());
+
     /* ------------------------------------------------------------ shortcuts + buttons */
     window.addEventListener('keydown', (e) => {
       if (EX.nativeMenu) return; // the native menu owns these accelerators
+      if (e.key === 'F5') { e.preventDefault(); runActive(); return; }
       const mod = e.metaKey || e.ctrlKey;
       if (!mod || e.altKey) return;
       const k = e.key.toLowerCase();
@@ -660,6 +717,9 @@
           if (EX.sidebarCurrent() === 'git' && EX.sidebarShown()) return EX.explorer.toggle();
           EX.sidebarOpen(true); return EX.sidebarView('git');
         case 'toggle-terminal': return EX.terminal.toggle();
+        case 'run-file': return runActive();
+        case 'run-check': return runActive(true);
+        case 'run-stop': return EX.terminal.interrupt();
         default: if (id.startsWith('git-') && EX.git) return EX.git.menu(id);
       }
     });

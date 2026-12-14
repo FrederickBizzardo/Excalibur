@@ -226,6 +226,62 @@
   };
 
 
+  /* ---------------------------------------------------------------- run requirements checklist */
+  // plan = { ok, label, found: [{name,path,version}], missing: [{name,why,install:[cmd],url}] }
+  // resolves to 'retry' (user pressed Check Again) or undefined
+  EX.requirements = function (plan) {
+    return new Promise((resolve) => {
+      const back = EX.el('div', 'modal-back');
+      const box = EX.el('div', 'modal wide');
+      const bad = plan.missing.length;
+      box.innerHTML =
+        '<h3>' + EX.esc(plan.ok ? 'Ready to run ' + plan.label : bad === 1 && plan.found.length === 0 ? 'Install this to run ' + plan.label : 'Missing tools for ' + plan.label) + '</h3>' +
+        '<p>' + EX.esc(plan.ok
+          ? 'Everything ' + plan.label + ' needs is installed.'
+          : 'Excalibur checked this computer before running anything. Install what is marked below, then press Check Again.') + '</p>' +
+        '<ul class="req"></ul><div class="modal-actions"></div>';
+      const list = box.querySelector('.req');
+      plan.found.forEach((f) => {
+        const li = EX.el('li', 'ok', '<i></i><div><b>' + EX.esc(f.name) + '</b><span>' + EX.esc(f.version) + '</span><em>' + EX.esc(f.path) + '</em></div>');
+        list.appendChild(li);
+      });
+      plan.missing.forEach((m) => {
+        const li = EX.el('li', 'miss', '<i></i><div><b>' + EX.esc(m.name) + '</b><span>' + EX.esc(m.why) + '</span></div>');
+        const d = li.querySelector('div');
+        m.install.forEach((cmd) => {
+          const row = EX.el('div', 'inst', '<code>' + EX.esc(cmd) + '</code><button type="button" title="Copy">Copy</button>');
+          row.querySelector('button').addEventListener('click', async (e) => {
+            try { await navigator.clipboard.writeText(cmd); e.target.textContent = 'Copied'; setTimeout(() => (e.target.textContent = 'Copy'), 1200); } catch (_) {}
+          });
+          d.appendChild(row);
+        });
+        if (m.url) d.appendChild(EX.el('em', '', 'or download from ' + EX.esc(m.url)));
+        list.appendChild(li);
+      });
+      const actions = box.querySelector('.modal-actions');
+      const close = (v) => {
+        document.removeEventListener('keydown', onKey, true);
+        back.classList.add('out');
+        setTimeout(() => back.remove(), 200);
+        resolve(v);
+      };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(undefined); } };
+      const done = EX.el('button', 'modal-btn' + (plan.ok ? ' primary' : ''), plan.ok ? 'OK' : 'Close');
+      done.addEventListener('click', () => close(undefined));
+      actions.appendChild(done);
+      if (!plan.ok) {
+        const again = EX.el('button', 'modal-btn primary', 'Check Again');
+        again.addEventListener('click', () => close('retry'));
+        actions.appendChild(again);
+      }
+      back.addEventListener('pointerdown', (e) => { if (e.target === back) close(undefined); });
+      document.addEventListener('keydown', onKey, true);
+      back.appendChild(box);
+      document.body.appendChild(back);
+      setTimeout(() => (plan.ok ? done : actions.lastChild).focus(), 40);
+    });
+  };
+
   /* ---------------------------------------------------------------- text prompt (inputs in a modal) */
   // fields: [{ name, label, value, placeholder, multiline, required }] → resolves to { name: value } or null
   EX.prompt = function ({ title, text, fields, ok }) {

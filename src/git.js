@@ -260,7 +260,7 @@
     note.hidden = live;
     if (!live) {
       $('#gBanner').hidden = true;
-      if (!EX.root) note.innerHTML = 'Open a folder to use source control.<button class="ex-btn" data-n="open">Open Folder</button><button class="ex-btn" data-n="clone">Clone Repository…</button>';
+      if (!EX.root) note.innerHTML = 'No folder is open, so there is nothing to track yet.<button class="ex-btn" data-n="init-pick">Initialize Repository…</button><button class="ex-btn" data-n="open">Open Folder</button><button class="ex-btn" data-n="clone">Clone Repository…</button>';
       else if (G.error) note.innerHTML = '<span>' + esc(G.error) + '</span>';
       else note.innerHTML = 'This folder is not a Git repository yet.<button class="ex-btn" data-n="init">Initialize Repository</button><button class="ex-btn" data-n="clone">Clone Repository…</button>';
     } else {
@@ -754,6 +754,14 @@
     if (!b) return;
     if (b.dataset.n === 'open') EX.pickFolder();
     else if (b.dataset.n === 'init') init();
+    else if (b.dataset.n === 'init-pick') {
+      // choose a folder, then turn it into a repository unless it already is one
+      await EX.pickFolder();
+      if (!EX.root) return;
+      EX.sidebarView('git');
+      await refresh();
+      if (!G.isRepo) await init();
+    }
     else if (b.dataset.n === 'clone') G.menu('git-clone');
   });
 
