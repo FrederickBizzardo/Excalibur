@@ -6,7 +6,7 @@
   "scripts": {
     "vendor": "node scripts/vendor.js",
     "css": "tailwindcss -i ./src/assets/css/input.css -o ./src/assets/css/output.css",
-    "start": "tauri dev",
+    "start": "tauri dev --no-watch",
     "dev": "tauri dev",
     "build": "tauri build",
     "tauri": "tauri"

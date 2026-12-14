@@ -99,16 +99,58 @@
     return node;
   }
 
-  async function render(keepScroll) {
+  // Renders are queued so two of them (e.g. a drop and a window-focus refresh) never interleave.
+  let queue = Promise.resolve();
+  function render(keepScroll) {
+    queue = queue.then(() => doRender(keepScroll)).catch(() => {});
+    return queue;
+  }
+
+  // Brings a folder's DOM in line with the disk without touching nodes that did not change,
+  // so open folders stay open, scroll stays put and nothing flickers.
+  async function reconcile(dir, inner, depth) {
+    let entries = [];
+    try { entries = await EX.fs.readDir(dir); } catch (e) { EX.toast('Could not read folder: ' + e, 'error'); return; }
+    const existing = new Map();
+    [...inner.children].forEach((c) => {
+      if (c.classList.contains('tn') && !c.querySelector(':scope > .row input')) existing.set(c.dataset.path, c);
+      else c.remove(); // leftovers: inline inputs, empty-folder notes
+    });
+    const keep = new Set();
+    let cursor = inner.firstElementChild;
+    for (const en of entries) {
+      let node = existing.get(en.path);
+      if (node && !!node.dataset.dir !== en.is_dir) { node.remove(); node = null; }
+      if (!node) node = await buildNode(en, depth);
+      else if (en.is_dir) {
+        const kidsIn = node.querySelector(':scope > .kids > .kids-in');
+        if (node.dataset.loaded && state.expanded.has(en.path)) await reconcile(en.path, kidsIn, depth + 1);
+        else if (node.dataset.loaded) { kidsIn.replaceChildren(); delete node.dataset.loaded; node.classList.remove('open'); }
+      }
+      keep.add(en.path);
+      if (node !== cursor) inner.insertBefore(node, cursor);
+      else cursor = cursor.nextElementSibling;
+    }
+    existing.forEach((n, p) => { if (!keep.has(p)) n.remove(); });
+  }
+
+  async function doRender(keepScroll) {
     if (!state.root) return state.loose.length ? renderLoose() : renderEmpty();
     const y = tree.scrollTop;
+    const kids = [...tree.children];
+    if (keepScroll && kids.length && kids.every((c) => c.classList.contains('tn'))) {
+      await reconcile(state.root, tree, 0);
+      if (!tree.children.length) tree.appendChild(el('div', 'sb-empty', 'This folder is empty.<button class="ex-btn" id="emptyNew">New File</button>'));
+      tree.scrollTop = y;
+      EX.git && EX.git.decorate();
+      return;
+    }
     const frag = await buildChildren(state.root, 0);
     tree.classList.add('no-anim');
     tree.replaceChildren(frag);
     if (!tree.children.length) tree.appendChild(el('div', 'sb-empty', 'This folder is empty.<button class="ex-btn" id="emptyNew">New File</button>'));
     tree.scrollTop = keepScroll ? y : 0;
     requestAnimationFrame(() => tree.classList.remove('no-anim'));
-    EX.git && EX.git.decorate();
     EX.git && EX.git.decorate();
   }
 
@@ -373,6 +415,112 @@
     else if (e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); remove(state.selected); }
     else if (e.key === 'Enter') { const n = nodeFor(state.selected); n && n.querySelector('.row').click(); }
   });
+
+
+  /* ------------------------------------------------------------ drag & drop (pointer based, so it works in every webview) */
+  let drag = null;
+  let swallowClick = false;
+  tree.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+  tree.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !state.root || e.target.closest('input')) return;
+    const row = e.target.closest('.row');
+    const node = row && row.parentElement;
+    if (!node || !node.classList.contains('tn')) return;
+    drag = { src: node.dataset.path, node, row, x: e.clientX, y: e.clientY, on: false, target: null, ghost: null, hover: null, timer: 0 };
+  });
+
+  const inside = (p, dir) => p === dir || p.startsWith(dir + P.sep(dir));
+  function dropTarget(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !tree.contains(el)) return null;
+    const tn = el.closest('.tn');
+    let dir = state.root, row = null;
+    if (tn) {
+      if (tn.dataset.dir) { dir = tn.dataset.path; row = tn.querySelector(':scope > .row'); }
+      else {
+        const par = tn.parentElement.closest('.tn');
+        dir = par ? par.dataset.path : state.root;
+        row = par ? par.querySelector(':scope > .row') : null;
+      }
+    }
+    const src = drag.src;
+    if (inside(dir, src) || P.dirname(src) === dir) return { dir: null, row: null, invalid: true };
+    return { dir, row };
+  }
+  function clearDrop() {
+    tree.querySelectorAll('.drop').forEach((r) => r.classList.remove('drop'));
+    tree.classList.remove('drop-root');
+  }
+  function endDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    drag.ghost && drag.ghost.remove();
+    drag.row.classList.remove('dragging');
+    clearDrop();
+    document.body.classList.remove('is-dragging');
+    drag = null;
+  }
+  document.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.on = true;
+      const sel = window.getSelection && window.getSelection();
+      if (sel) sel.removeAllRanges();
+      drag.row.classList.add('dragging');
+      document.body.classList.add('is-dragging');
+      const g = el('div', 'drag-ghost', drag.row.querySelector('.ico').outerHTML + '<span>' + esc(P.basename(drag.src)) + '</span>');
+      document.body.appendChild(g);
+      drag.ghost = g;
+    }
+    drag.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
+    // edge auto-scroll
+    const r = tree.getBoundingClientRect();
+    if (e.clientY < r.top + 28) tree.scrollTop -= 10; else if (e.clientY > r.bottom - 28) tree.scrollTop += 10;
+    const t = dropTarget(e.clientX, e.clientY);
+    clearDrop();
+    drag.target = t && !t.invalid ? t.dir : null;
+    drag.ghost.classList.toggle('no', !drag.target);
+    if (t && !t.invalid) {
+      if (t.row) t.row.classList.add('drop'); else tree.classList.add('drop-root');
+    }
+    // open a collapsed folder when hovering it for a moment
+    const hov = t && t.row ? t.row.parentElement : null;
+    if (hov !== drag.hover) {
+      clearTimeout(drag.timer);
+      drag.hover = hov;
+      if (hov && !hov.classList.contains('open')) drag.timer = setTimeout(() => setExpanded(hov, true), 650);
+    }
+  });
+  document.addEventListener('pointerup', async () => {
+    if (!drag) return;
+    const d = drag;
+    endDrag();
+    if (!d.on) return;
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 60);
+    if (d.target) await moveEntry(d.src, d.target);
+  });
+  // a press on a row must never start a text selection (the drag class only lands after the first few pixels)
+  document.addEventListener('selectstart', (e) => { if (drag) e.preventDefault(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) endDrag(); });
+  window.addEventListener('blur', endDrag);
+
+  async function moveEntry(src, dir) {
+    const to = P.join(dir, P.basename(src));
+    try {
+      await EX.fs.rename(src, to); // refuses to overwrite an existing item
+    } catch (err) { EX.toast(String(err).replace(/^Error: /, ''), 'error'); return; }
+    if (state.selected && inside(state.selected, src)) state.selected = to + state.selected.slice(src.length);
+    const moved = [...state.expanded].filter((x) => inside(x, src));
+    moved.forEach((x) => { state.expanded.delete(x); state.expanded.add(to + x.slice(src.length)); });
+    if (dir !== state.root) state.expanded.add(dir);
+    EX.tabs.onRenamed(src, to);
+    await render(true);
+    if (dir !== state.root) await ensureExpanded(dir);
+    EX.toast('Moved ' + P.basename(src) + ' to ' + (dir === state.root ? P.basename(state.root) : P.basename(dir)));
+    EX.git && EX.git.touch && EX.git.touch();
+  }
 
   function collapseAll() {
     state.expanded = new Set();

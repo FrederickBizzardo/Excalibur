@@ -9,7 +9,8 @@ Requires [Rust](https://rustup.rs) and [bun](https://bun.sh) (or npm).
 
 ```bash
 bun install
-bun start        # tauri dev
+bun start        # run the app (no live reload, safe to work on any folder, even this one)
+bun run dev      # hot-reload mode for developing Excalibur itself
 bun run build    # production bundle
 bun run css      # rebuild Tailwind CSS
 ```

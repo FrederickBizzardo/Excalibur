@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "identifier": "com.frederickbizzardo.excalibur",
   "build": {
-    "beforeDevCommand": "node scripts/vendor.js",
+    "beforeDevCommand": "node scripts/serve.js",
+    "devUrl": "http://127.0.0.1:5191",
     "beforeBuildCommand": "node scripts/vendor.js",
     "frontendDist": "../src"
   },
