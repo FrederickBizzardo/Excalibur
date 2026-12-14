@@ -1,0 +1,357 @@
+// Shared runtime for every page: Tauri API wrappers, page transitions, toasts, context menus, modals.
+(function () {
+  const EX = (window.EX = window.EX || {});
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const EASE_IO = 'cubic-bezier(.76,0,.24,1)';
+  const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
+  EX.reduce = reduce;
+
+  /* ---------------------------------------------------------------- Tauri API (read lazily) */
+  EX.invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+  EX.fs = {
+    readDir: (path) => EX.invoke('fs_read_dir', { path }),
+    readFile: (path) => EX.invoke('fs_read_file', { path }),
+    writeFile: (path, content) => EX.invoke('fs_write_file', { path, content }),
+    createFile: (path) => EX.invoke('fs_create_file', { path }),
+    createDir: (path) => EX.invoke('fs_create_dir', { path }),
+    rename: (from, to) => EX.invoke('fs_rename', { from, to }),
+    remove: (path) => EX.invoke('fs_delete', { path }),
+    duplicate: (path) => EX.invoke('fs_duplicate', { path }),
+    reveal: (path) => EX.invoke('fs_reveal', { path }),
+  };
+  EX.dialog = {
+    pickFolder: () => window.__TAURI__.dialog.open({ directory: true, multiple: false }),
+    saveAs: (defaultPath) => window.__TAURI__.dialog.save({ defaultPath }),
+  };
+
+  /* ---------------------------------------------------------------- path helpers */
+  const sepOf = (p) => (p.includes('\\') && !p.includes('/') ? '\\' : '/');
+  EX.path = {
+    sep: sepOf,
+    join: (a, b) => a.replace(/[\\/]+$/, '') + sepOf(a) + b,
+    dirname: (p) => p.replace(/[\\/][^\\/]*$/, '') || sepOf(p),
+    basename: (p) => p.split(/[\\/]/).filter(Boolean).pop() || p,
+    ext: (p) => {
+      const b = EX.path.basename(p);
+      const i = b.lastIndexOf('.');
+      return i > 0 ? b.slice(i + 1).toLowerCase() : '';
+    },
+    relative: (root, p) => (root && p.startsWith(root) ? p.slice(root.length).replace(/^[\\/]/, '') : p),
+  };
+
+  /* ---------------------------------------------------------------- tiny DOM helper */
+  EX.el = (tag, cls, html) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  };
+  EX.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------------------------------------------------------------- page transitions */
+  function overlay() {
+    let o = document.getElementById('pt');
+    if (!o) {
+      o = EX.el('div', '', '<span class="pt-word">EXCALIBUR</span><span class="pt-bar"></span>');
+      o.id = 'pt';
+      document.body.appendChild(o);
+    }
+    return o;
+  }
+
+  async function enter() {
+    const root = document.documentElement;
+    if (!root.classList.contains('pt-cover')) return document.body.classList.add('is-ready');
+    const o = overlay();
+    root.classList.remove('pt-cover');
+    if (reduce) { o.remove(); return document.body.classList.add('is-ready'); }
+    const word = o.querySelector('.pt-word');
+    const bar = o.querySelector('.pt-bar');
+    word.animate(
+      [{ opacity: 1, letterSpacing: '.5em', filter: 'blur(0)' }, { opacity: 0, letterSpacing: '1.1em', filter: 'blur(6px)' }],
+      { duration: 380, easing: EASE_OUT, fill: 'forwards' }
+    );
+    await bar.animate([{ transform: 'scaleX(1)', transformOrigin: 'right' }, { transform: 'scaleX(0)', transformOrigin: 'right' }],
+      { duration: 380, easing: EASE_IO, fill: 'forwards' }).finished;
+    document.body.classList.add('is-ready');
+    await o.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }],
+      { duration: 760, easing: EASE_IO, fill: 'forwards' }).finished;
+    o.remove();
+  }
+
+  EX.navigate = async function (url, ev) {
+    if (EX._leaving) return;
+    EX._leaving = true;
+    if (reduce) { location.href = url; return; }
+    const x = ev && ev.clientX != null ? ev.clientX : innerWidth / 2;
+    const y = ev && ev.clientY != null ? ev.clientY : innerHeight / 2;
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const o = overlay();
+    o.classList.add('leaving');
+    const word = o.querySelector('.pt-word');
+    const bar = o.querySelector('.pt-bar');
+    await o.animate(
+      [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${r}px at ${x}px ${y}px)` }],
+      { duration: 640, easing: EASE_IO, fill: 'forwards' }
+    ).finished;
+    word.animate(
+      [{ opacity: 0, letterSpacing: '1.1em', filter: 'blur(6px)' }, { opacity: 1, letterSpacing: '.5em', filter: 'blur(0)' }],
+      { duration: 260, easing: EASE_OUT, fill: 'forwards' }
+    );
+    bar.animate([{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }],
+      { duration: 300, easing: EASE_IO, fill: 'forwards' });
+    await new Promise((r2) => setTimeout(r2, 240));
+    try { sessionStorage.setItem('pt', '1'); } catch (_) {}
+    location.href = url;
+  };
+
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-nav]');
+    if (!t || e.defaultPrevented) return;
+    e.preventDefault();
+    const at = { clientX: e.clientX, clientY: e.clientY };
+    // pages can veto leaving (e.g. unsaved changes → ask to save first)
+    if (EX.leaveGuard && !(await EX.leaveGuard())) return;
+    EX.navigate(t.dataset.nav, at);
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) { EX._leaving = false; document.getElementById('pt')?.remove(); document.body.classList.add('is-ready'); }
+  });
+
+  /* ---------------------------------------------------------------- magnetic buttons + spotlight */
+  function pointerFx() {
+    if (reduce) return;
+    document.addEventListener('pointermove', (e) => {
+      document.documentElement.style.setProperty('--mx', e.clientX + 'px');
+      document.documentElement.style.setProperty('--my', e.clientY + 'px');
+      document.querySelectorAll('[data-magnetic]').forEach((b) => {
+        const r = b.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy);
+        const pull = Math.max(0, 1 - d / 110);
+        b.style.setProperty('--tx', (dx * 0.18 * pull).toFixed(1) + 'px');
+        b.style.setProperty('--ty', (dy * 0.28 * pull).toFixed(1) + 'px');
+      });
+    }, { passive: true });
+  }
+
+  /* ---------------------------------------------------------------- split text for letter reveals */
+  function splitText() {
+    document.querySelectorAll('[data-split]').forEach((n) => {
+      const text = n.textContent;
+      n.setAttribute('aria-label', text);
+      n.textContent = '';
+      [...text].forEach((ch, i) => {
+        const s = EX.el('span', 'ch');
+        s.setAttribute('aria-hidden', 'true');
+        s.style.setProperty('--i', i);
+        s.textContent = ch === ' ' ? ' ' : ch;
+        n.appendChild(s);
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- toasts */
+  EX.toast = function (msg, kind) {
+    let box = document.getElementById('toasts');
+    if (!box) { box = EX.el('div'); box.id = 'toasts'; document.body.appendChild(box); }
+    const t = EX.el('div', 'toast ' + (kind || ''), '<span class="toast-dot"></span><span>' + EX.esc(msg) + '</span>');
+    box.appendChild(t);
+    const done = () => { t.classList.add('out'); setTimeout(() => t.remove(), 360); };
+    setTimeout(done, kind === 'error' ? 4200 : 2400);
+    t.addEventListener('click', done);
+  };
+
+  /* ---------------------------------------------------------------- context menu */
+  let menuEl = null;
+  EX.closeMenu = function () {
+    if (!menuEl) return;
+    const m = menuEl;
+    menuEl = null;
+    m.classList.add('out');
+    setTimeout(() => m.remove(), 140);
+  };
+  EX.menu = function (x, y, items) {
+    EX.closeMenu();
+    const m = EX.el('div', 'ctx');
+    let i = 0;
+    items.forEach((it) => {
+      if (it.sep) return m.appendChild(EX.el('div', 'ctx-sep'));
+      const b = EX.el('button', 'ctx-item' + (it.danger ? ' danger' : ''),
+        '<span class="ctx-label">' + EX.esc(it.label) + '</span>' + (it.kbd ? '<span class="ctx-kbd">' + EX.esc(it.kbd) + '</span>' : ''));
+      b.style.setProperty('--i', i++);
+      b.addEventListener('click', () => { EX.closeMenu(); setTimeout(it.action, 0); });
+      m.appendChild(b);
+    });
+    document.body.appendChild(m);
+    const w = m.offsetWidth, h = m.offsetHeight;
+    const px = Math.min(x, innerWidth - w - 8), py = Math.min(y, innerHeight - h - 8);
+    m.style.left = Math.max(8, px) + 'px';
+    m.style.top = Math.max(8, py) + 'px';
+    m.style.transformOrigin = `${x > px ? '100%' : '0'} ${y > py ? '100%' : '0'}`;
+    menuEl = m;
+  };
+  document.addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) EX.closeMenu(); }, true);
+  window.addEventListener('blur', EX.closeMenu);
+  window.addEventListener('resize', EX.closeMenu);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') EX.closeMenu(); });
+
+  /* ---------------------------------------------------------------- modal */
+  EX.modal = function ({ title, text, buttons }) {
+    return new Promise((resolve) => {
+      const back = EX.el('div', 'modal-back');
+      const box = EX.el('div', 'modal', '<h3>' + EX.esc(title) + '</h3><p>' + EX.esc(text) + '</p><div class="modal-actions"></div>');
+      const actions = box.querySelector('.modal-actions');
+      const close = (v) => {
+        document.removeEventListener('keydown', onKey, true);
+        back.classList.add('out');
+        setTimeout(() => back.remove(), 200);
+        resolve(v);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(undefined); }
+      };
+      buttons.forEach((b, i) => {
+        const btn = EX.el('button', 'modal-btn ' + (b.kind || ''), EX.esc(b.label));
+        btn.addEventListener('click', () => close(b.value));
+        actions.appendChild(btn);
+        if (i === buttons.length - 1) setTimeout(() => btn.focus(), 30);
+      });
+      back.addEventListener('pointerdown', (e) => { if (e.target === back) close(undefined); });
+      document.addEventListener('keydown', onKey, true);
+      back.appendChild(box);
+      document.body.appendChild(back);
+    });
+  };
+
+
+  /* ---------------------------------------------------------------- text prompt (inputs in a modal) */
+  // fields: [{ name, label, value, placeholder, multiline, required }] → resolves to { name: value } or null
+  EX.prompt = function ({ title, text, fields, ok }) {
+    return new Promise((resolve) => {
+      const back = EX.el('div', 'modal-back');
+      const box = EX.el('form', 'modal', '<h3>' + EX.esc(title) + '</h3>' + (text ? '<p>' + EX.esc(text) + '</p>' : '') + '<div class="fields"></div><div class="modal-actions"></div>');
+      const holder = box.querySelector('.fields');
+      const inputs = fields.map((f) => {
+        const wrap = EX.el('label', 'field', '<span>' + EX.esc(f.label) + '</span>');
+        const input = EX.el(f.multiline ? 'textarea' : 'input');
+        input.name = f.name;
+        input.value = f.value || '';
+        input.placeholder = f.placeholder || '';
+        input.spellcheck = false;
+        if (f.multiline) input.rows = 3;
+        wrap.appendChild(input);
+        holder.appendChild(wrap);
+        return [f, input];
+      });
+      const actions = box.querySelector('.modal-actions');
+      const cancel = EX.el('button', 'modal-btn', 'Cancel');
+      cancel.type = 'button';
+      const submit = EX.el('button', 'modal-btn primary', EX.esc(ok || 'OK'));
+      submit.type = 'submit';
+      actions.append(cancel, submit);
+      const close = (v) => {
+        document.removeEventListener('keydown', onKey, true);
+        back.classList.add('out');
+        setTimeout(() => back.remove(), 200);
+        resolve(v);
+      };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } };
+      box.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const bad = inputs.find(([f, i]) => f.required !== false && !i.value.trim());
+        if (bad) { bad[1].classList.add('bad'); bad[1].focus(); setTimeout(() => bad[1].classList.remove('bad'), 500); return; }
+        const out = {};
+        inputs.forEach(([f, i]) => { out[f.name] = i.value.trim(); });
+        close(out);
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) box.requestSubmit();
+      });
+      cancel.addEventListener('click', () => close(null));
+      back.addEventListener('pointerdown', (e) => { if (e.target === back) close(null); });
+      document.addEventListener('keydown', onKey, true);
+      back.appendChild(box);
+      document.body.appendChild(back);
+      setTimeout(() => inputs[0] && inputs[0][1].focus(), 40);
+    });
+  };
+
+  /* ---------------------------------------------------------------- busy pill (long-running work) */
+  EX.busy = function (text) {
+    const pill = EX.el('div', 'busy', '<span class="spin"></span><span>' + EX.esc(text) + '</span>');
+    document.body.appendChild(pill);
+    return () => { pill.classList.add('out'); setTimeout(() => pill.remove(), 300); };
+  };
+
+  /* ---------------------------------------------------------------- native menu events */
+  // The Rust side emits `menu-action` with the item id; pages register what each id does.
+  EX.onMenu = function (handler) {
+    const t = window.__TAURI__;
+    if (t && t.event) t.event.listen('menu-action', (e) => handler(e.payload));
+  };
+  EX.nativeMenu = !!window.__TAURI__;
+
+
+  /* ---------------------------------------------------------------- clone a repository (any page) */
+  EX.cloneRepo = async function () {
+    const v = await EX.prompt({ title: 'Clone repository', text: 'Paste the repository URL, then pick the folder to clone into.', fields: [{ name: 'url', label: 'Repository URL', placeholder: 'https://github.com/user/repo.git' }], ok: 'Choose Folder…' });
+    if (!v || v.url.startsWith('-')) return null;
+    let parent;
+    try { parent = await EX.dialog.pickFolder(); } catch (_) { return null; }
+    if (!parent) return null;
+    const name = v.url.replace(/[\\/]+$/, '').split(/[\\/:]/).pop().replace(/\.git$/, '') || 'repository';
+    const done = EX.busy('Cloning ' + name + '…');
+    try {
+      const r = await EX.invoke('git_exec', { cwd: parent, args: ['clone', '--', v.url, name], stdin: null });
+      if (r.code !== 0) throw new Error((r.stderr || r.stdout || 'git clone failed').trim());
+      EX.toast('Cloned ' + name);
+      return EX.path.join(parent, name);
+    } catch (e) {
+      EX.toast('Clone failed\n' + String(e && e.message ? e.message : e).split('\n').slice(0, 4).join('\n'), 'error');
+      return null;
+    } finally { done(); }
+  };
+
+  /* ---------------------------------------------------------------- drag-to-resize helper */
+  // axis 'x' resizes a width, 'y' resizes a height (dragging up grows it when `invert` is set).
+  EX.resizer = function (handle, { axis, cssVar, min, max, def, storeKey, invert }) {
+    const root = document.documentElement;
+    const read = () => parseFloat(getComputedStyle(root).getPropertyValue(cssVar)) || def;
+    const set = (v) => root.style.setProperty(cssVar, Math.round(Math.max(min, Math.min(max(), v))) + 'px');
+    try { const s = localStorage.getItem(storeKey); if (s) set(parseFloat(s)); } catch (_) {}
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      const start = axis === 'x' ? e.clientX : e.clientY;
+      const base = read();
+      document.body.classList.add('resizing');
+      handle.classList.add('active');
+      const move = (ev) => {
+        const d = (axis === 'x' ? ev.clientX : ev.clientY) - start;
+        set(base + (invert ? -d : d));
+      };
+      const up = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        handle.classList.remove('active');
+        try { localStorage.setItem(storeKey, String(read())); } catch (_) {}
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+    });
+    handle.addEventListener('dblclick', () => {
+      set(def);
+      try { localStorage.removeItem(storeKey); } catch (_) {}
+    });
+  };
+
+  /* ---------------------------------------------------------------- boot */
+  document.addEventListener('DOMContentLoaded', () => {
+    splitText();
+    pointerFx();
+    enter();
+  });
+})();

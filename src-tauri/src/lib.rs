@@ -1,0 +1,127 @@
+mod fs;
+mod git;
+mod terminal;
+
+use tauri::menu::{Menu, MenuItemBuilder, SubmenuBuilder};
+use tauri::{AppHandle, Emitter};
+
+fn item(
+    app: &AppHandle,
+    id: &str,
+    label: &str,
+    accel: Option<&str>,
+) -> tauri::Result<tauri::menu::MenuItem<tauri::Wry>> {
+    let mut b = MenuItemBuilder::with_id(id, label);
+    if let Some(a) = accel {
+        b = b.accelerator(a);
+    }
+    b.build(app)
+}
+
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::new(app)?;
+
+    #[cfg(target_os = "macos")]
+    {
+        let app_menu = SubmenuBuilder::new(app, "Excalibur")
+            .about(None)
+            .separator()
+            .hide()
+            .hide_others()
+            .show_all()
+            .separator()
+            .quit()
+            .build()?;
+        menu.append(&app_menu)?;
+    }
+
+    let file = SubmenuBuilder::new(app, "File")
+        .item(&item(app, "new-file", "New File", Some("CmdOrCtrl+N"))?)
+        .item(&item(app, "open-file", "Open File…", Some("CmdOrCtrl+O"))?)
+        .item(&item(app, "open-folder", "Open Folder…", Some("CmdOrCtrl+Shift+O"))?)
+        .separator()
+        .item(&item(app, "save", "Save", Some("CmdOrCtrl+S"))?)
+        .item(&item(app, "save-as", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
+        .separator()
+        .item(&item(app, "close-file", "Close File", Some("CmdOrCtrl+W"))?)
+        .item(&item(app, "close-folder", "Close Folder", Some("CmdOrCtrl+Shift+W"))?)
+        .item(&item(app, "go-home", "Close and Go Home", None)?)
+        .build()?;
+
+    let edit = SubmenuBuilder::new(app, "Edit")
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+
+    let view = SubmenuBuilder::new(app, "View")
+        .item(&item(app, "toggle-explorer", "Toggle Explorer", Some("CmdOrCtrl+B"))?)
+        .item(&item(app, "toggle-git", "Toggle Source Control", Some("CmdOrCtrl+Shift+G"))?)
+        .item(&item(app, "toggle-terminal", "Toggle Terminal", Some("CmdOrCtrl+J"))?)
+        .separator()
+        .fullscreen()
+        .build()?;
+
+    let git = SubmenuBuilder::new(app, "Git")
+        .item(&item(app, "git-init", "Initialize Repository", None)?)
+        .item(&item(app, "git-clone", "Clone Repository…", None)?)
+        .separator()
+        .item(&item(app, "git-commit", "Commit…", Some("CmdOrCtrl+Shift+K"))?)
+        .item(&item(app, "git-stage-all", "Stage All Changes", None)?)
+        .item(&item(app, "git-unstage-all", "Unstage All Changes", None)?)
+        .separator()
+        .item(&item(app, "git-pull", "Pull", None)?)
+        .item(&item(app, "git-push", "Push", None)?)
+        .item(&item(app, "git-fetch", "Fetch", None)?)
+        .item(&item(app, "git-sync", "Sync (Pull & Push)", None)?)
+        .separator()
+        .item(&item(app, "git-branch-new", "Create Branch…", None)?)
+        .item(&item(app, "git-checkout", "Checkout Branch…", None)?)
+        .item(&item(app, "git-merge", "Merge Branch…", None)?)
+        .item(&item(app, "git-tag", "Create Tag…", None)?)
+        .separator()
+        .item(&item(app, "git-stash", "Stash Changes", None)?)
+        .item(&item(app, "git-stash-pop", "Pop Latest Stash", None)?)
+        .separator()
+        .item(&item(app, "git-refresh", "Refresh", None)?)
+        .build()?;
+
+    let window = SubmenuBuilder::new(app, "Window").minimize().build()?;
+
+    menu.append(&file)?;
+    menu.append(&edit)?;
+    menu.append(&view)?;
+    menu.append(&git)?;
+    menu.append(&window)?;
+    Ok(menu)
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(terminal::PtyState::default())
+        .menu(|app| build_menu(app))
+        .on_menu_event(|app, event| {
+            // Everything custom is handled by the page; it listens for `menu-action`.
+            let _ = app.emit("menu-action", event.id().as_ref().to_string());
+        })
+        .invoke_handler(tauri::generate_handler![
+            terminal::pty_spawn,
+            terminal::pty_write,
+            terminal::pty_resize,
+            terminal::pty_kill,
+            fs::fs_read_dir,
+            fs::fs_read_file,
+            fs::fs_write_file,
+            fs::fs_create_file,
+            fs::fs_create_dir,
+            fs::fs_rename,
+            fs::fs_delete,
+            fs::fs_duplicate,
+            fs::fs_reveal,
+            git::git_exec,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Excalibur");
+}

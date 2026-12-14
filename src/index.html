@@ -3,27 +3,98 @@
   <head>
     <meta charset="UTF-8" />
     <title>Excalibur</title>
-    <!--<link rel="stylesheet" href="index.css" />-->
-    <link href="../dist/output.css" rel="stylesheet">
+    <script>try{if(sessionStorage.getItem('pt')){document.documentElement.classList.add('pt-cover');sessionStorage.removeItem('pt')}}catch(e){}</script>
+    <link href="assets/css/output.css" rel="stylesheet">
+    <link href="assets/css/app.css" rel="stylesheet">
   </head>
   <body class="font-JetBrains bg-drakGray text-white">
-    <div class="select-none h-42px p-1new5 w-full border border-lightGray border-x-0">
-      <button onclick="window.location.href='index.html';" class="hover:scale-90 transition-all duration-150 border focus:outline-none hover:bg-lighterGray2 bg-lighterGray border-lightGray rounded-lg "><img class="p-2 " src="../src/assets/images/home2.svg"/></button>
+    <div id="topbar" class="select-none h-42px p-1new5 w-full border border-lightGray border-x-0" style="display:flex;align-items:center;">
+      <button data-nav="index.html" class="tb-btn" title="Home"><img src="assets/images/home2.svg" alt="Home"/></button>
     </div>
-    <div class="p-new3 lg:p-new6">
-      <div class="select-none">
-        <span class="font-JetBrainsB text-3xl">Excalibur</span>
-        <span class="font-JetBrainsLI text-base p-new4">- A distraction free Code Editor</span>
-      </div>
-    
-      <div class="p-new2">
-        <h1 class="select-none font-JetBrainsB text-xl">Start</h1>
-        <ul class="list-none text-xs p-new1">
-          <li class="select-none p-new1"><button class="hover:scale-110 transition-all duration-150" onclick="window.location.href='textEditor.html';">New File</button></li>
-          <li class="select-none p-new1"><button class="hover:scale-110 transition-all duration-150" onclick="window.location.href='page.html';">Open Folder</button></li>
-          <li class="select-none p-new1"><button class="hover:scale-110 transition-all duration-150">Clone Git Repository</button></li>
-        </ul>
+
+    <div class="stage">
+      <div class="p-new3 lg:p-new6">
+        <div class="select-none">
+          <span class="font-JetBrainsB text-3xl" data-split>Excalibur</span>
+          <span class="font-JetBrainsLI text-base p-new4" data-reveal style="--d:520;display:inline-block">- A distraction free Code Editor</span>
+        </div>
+
+        <div class="p-new2">
+          <h1 class="select-none font-JetBrainsB text-xl" data-reveal style="--d:640">Start</h1>
+          <ul class="list-none text-xs p-new1">
+            <li class="select-none p-new1" data-reveal style="--d:720"><button class="menu-link" id="newFile" data-magnetic>New File <span class="arrow">→</span></button></li>
+            <li class="select-none p-new1" data-reveal style="--d:780"><button class="menu-link" id="openFile" data-magnetic>Open File <span class="arrow">→</span></button></li>
+            <li class="select-none p-new1" data-reveal style="--d:840"><button class="menu-link" id="openFolder" data-magnetic>Open Folder <span class="arrow">→</span></button></li>
+            <li class="select-none p-new1" data-reveal style="--d:900"><button class="menu-link" id="clone" data-magnetic>Clone Git Repository <span class="arrow">→</span></button></li>
+          </ul>
+
+          <div id="recentBox" style="display:none">
+            <h1 class="select-none font-JetBrainsB text-xl" data-reveal style="--d:980;margin-top:2.5rem">Recent</h1>
+            <ul id="recent" class="list-none text-xs p-new1"></ul>
+          </div>
+        </div>
       </div>
     </div>
+
+    <script src="core.js"></script>
+    <script>
+      (function () {
+        const KEY = 'ex.recent';
+        const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (_) { return []; } };
+        const open = (dir, ev) => {
+          const list = [dir, ...read().filter((d) => d !== dir)].slice(0, 6);
+          try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (_) {}
+          EX.navigate('textEditor.html?folder=' + encodeURIComponent(dir), ev);
+        };
+
+        const center = () => ({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
+        const newFile = (ev) => EX.navigate('textEditor.html', ev);
+        const openFile = async (ev) => {
+          try {
+            const f = await window.__TAURI__.dialog.open({ multiple: false, directory: false });
+            if (f) EX.navigate('textEditor.html?file=' + encodeURIComponent(f), ev);
+          } catch (err) { EX.toast('Could not open the file picker', 'error'); }
+        };
+        const openFolder = async (ev) => {
+          try {
+            const dir = await EX.dialog.pickFolder();
+            if (dir) open(dir, ev);
+          } catch (err) { EX.toast('Could not open the folder picker', 'error'); }
+        };
+        const clone = async (ev) => {
+          const dir = await EX.cloneRepo();
+          if (dir) open(dir, ev);
+        };
+        const at = (e) => ({ clientX: e.clientX, clientY: e.clientY });
+        document.getElementById('newFile').addEventListener('click', (e) => newFile(at(e)));
+        document.getElementById('openFile').addEventListener('click', (e) => openFile(at(e)));
+        document.getElementById('openFolder').addEventListener('click', (e) => openFolder(at(e)));
+        document.getElementById('clone').addEventListener('click', (e) => clone(at(e)));
+
+        // native menu bar
+        EX.onMenu((id) => {
+          if (id === 'new-file') newFile(center());
+          else if (id === 'open-file') openFile(center());
+          else if (id === 'open-folder') openFolder(center());
+          else if (id === 'git-clone') clone(center());
+        });
+
+        const recent = read();
+        if (recent.length) {
+          document.getElementById('recentBox').style.display = '';
+          const ul = document.getElementById('recent');
+          recent.forEach((dir, i) => {
+            const li = EX.el('li', 'select-none p-new1');
+            li.setAttribute('data-reveal', '');
+            li.style.setProperty('--d', 1060 + i * 70);
+            const b = EX.el('button', 'menu-link', EX.esc(EX.path.basename(dir)) + ' <span class="sub">' + EX.esc(dir) + '</span> <span class="arrow">→</span>');
+            b.dataset.magnetic = '';
+            b.addEventListener('click', (e) => open(dir, e));
+            li.appendChild(b);
+            ul.appendChild(li);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

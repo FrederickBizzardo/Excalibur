@@ -3,172 +3,123 @@
   <head>
     <meta charset="UTF-8" />
     <title>Excalibur</title>
-    <!--<link rel="stylesheet" href="index.css" />-->
-    <link href="../dist/output.css" rel="stylesheet">
-    <link rel="stylesheet" href="../node_modules/xterm/css/xterm.css" />
-    
-    <script src="../node_modules/xterm/lib/xterm.js"></script>
+    <script>try{if(sessionStorage.getItem('pt')){document.documentElement.classList.add('pt-cover');sessionStorage.removeItem('pt')}}catch(e){}</script>
+    <link href="assets/css/output.css" rel="stylesheet">
+    <link href="assets/css/app.css" rel="stylesheet">
+    <link rel="stylesheet" href="vendor/xterm/xterm.css" />
+
+    <script src="vendor/xterm/xterm.js"></script>
+    <script src="vendor/xterm/addon-fit.js"></script>
   </head>
-  <body class="font-JetBrains bg-drakGray overflow-hidden ">
+  <body class="font-JetBrains bg-drakGray overflow-hidden" style="display:flex;flex-direction:column;height:100vh;">
 
-    <div class="flex select-none h-42px p-1new5 w-full border bg-drakGray  border-lightGray border-x-0">
-      <button onclick="window.location.href='index.html';" class="hover:scale-90 transition-all duration-150 border focus:outline-none hover:bg-lighterGray2 bg-lighterGray border-lightGray rounded-lg "><img class="p-2 " src="../src/assets/images/home2.svg"/></button>
-      <button class="hover:scale-90 transition-all duration-150 flex justify-between items-center font-JetBrains text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 bg-lighterGray border-lightGray rounded-lg  w-30 px-2 py-2 ml-4">
-        New File
-        <a href="../src/index.html"><img class="" src="../src/assets/images/close2.svg"></a>
+    <!-- top bar: home, explorer toggle, tabs, new file, terminal toggle -->
+    <div id="topbar" class="flex select-none h-42px p-1new5 w-full border bg-drakGray border-lightGray border-x-0">
+      <button class="tb-btn" data-nav="index.html" title="Home"><img src="assets/images/home2.svg" alt="Home"/></button>
+      <button id="toggleSidebar" class="tb-btn" aria-pressed="true" title="Toggle Explorer (⌘B)">
+        <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.2 3v10"/><rect class="fill" x="2.6" y="3.6" width="3" height="8.8" rx="1.4"/></svg>
       </button>
-    </div>
-
-    <!--<div id="container" class="flex items-start pt-5 w-screen h-500 md:w-full md:h-newScreen border-l border-lightGray" >
-      <div id="terminal" class="relative flex items-end"></div>
-    </div>-->
-
-    <div id="container" class="pt-5 w-screen h-500 md:w-full md:h-500 border-l border-lightGray" >
-    </div>
-
-    <div id="terminal" class="w-full"></div>
-    
-    <footer class="select-none    flex justify-end flex-col items-end fixed right-10 bottom-2 pb-4">
-      <div id="polyglot" class="hidden flex-col px-2 py-2 w-60 h-80 rounded-2xl  bg-drakGray border border-lightGray mb-2">
-        <button id="plainText" class="font-JetBrains text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 hover:scale-95 transition-all duration-700 bg-lighterGray border-lightGray rounded-lg  px-2 py-2 mb-2">Plain Text</button>
-        <button id="html" class="font-JetBrains text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 hover:scale-95 transition-all duration-700 bg-lighterGray border-lightGray rounded-lg hpx-2 py-2 mb-2">HTML</button>
-        <button id="css" class="font-JetBrains text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 hover:scale-95 transition-all duration-700 bg-lighterGray border-lightGray rounded-lg  px-2 py-2 mb-2">CSS</button>
-        <button id="javascript" class="font-JetBrains text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 hover:scale-95 transition-all duration-700 bg-lighterGray border-lightGray rounded-lg  px-2 py-2 mb-2">JavaScript</button>
+      <div id="tabs"></div>
+      <button id="newTab" class="tb-btn" title="New File (⌘N)">
+        <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+      </button>
+      <div class="tb-right">
+        <button id="toggleTerminal" class="tb-btn" aria-pressed="true" title="Toggle Terminal (⌘J)">
+          <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M4.8 6.6 6.8 8 4.8 9.4M8.2 9.6h3"/></svg>
+        </button>
       </div>
-      <button id="toggleLang" class="font-JetBrains text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 bg-lighterGray hover:scale-90 transition-all duration-150 border-lightGray rounded-lg  px-2 py-2 ml-4">Plain Text</button>
-      <!--<select class="text-center text-xs text-textGray border focus:outline-none hover:bg-lighterGray2 bg-lighterGray border-lightGray rounded-lg appearance-none p-2">
-        <option class="">Plain Text</option>
-        <option class="">HTML</option>
-        <option class="">CSS</option>
-        <option class="">JavaScript</option>
-      </select>-->
+    </div>
+
+    <div id="workbench">
+      <!-- file explorer -->
+      <aside id="sidebar" data-open="true">
+        <div class="sb-inner">
+          <div class="sb-switch" role="tablist">
+            <button class="sw on" data-view="files" title="Explorer (⌘B)"><svg viewBox="0 0 16 16"><path d="M9.5 2H5A1.5 1.5 0 0 0 3.5 3.5v9A1.5 1.5 0 0 0 5 14h6a1.5 1.5 0 0 0 1.5-1.5V5L9.5 2z"/><path d="M9.5 2v3h3"/></svg><span>Files</span></button>
+            <button class="sw" data-view="git" title="Source Control (⇧⌘G)"><svg viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="6" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.6c0 2.2-3 2-6.1 3.3"/></svg><span>Git</span><i class="badge" id="gitBadge"></i></button>
+            <span class="sw-ind"></span>
+          </div>
+          <div class="sb-view" id="viewFiles">
+          <div class="sb-head">
+            <span>EXPLORER</span>
+            <div class="sb-actions">
+              <button class="sb-ic" id="exNewFile" title="New File"><svg viewBox="0 0 16 16"><path d="M9 2H5a1.5 1.5 0 0 0-1.5 1.5v9A1.5 1.5 0 0 0 5 14h6a1.5 1.5 0 0 0 1.5-1.5V5.5L9 2z"/><path d="M9 2v3.5h3.5M8 8v3M6.5 9.5h3"/></svg></button>
+              <button class="sb-ic" id="exNewFolder" title="New Folder"><svg viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z"/><path d="M8 7.3v3M6.5 8.8h3"/></svg></button>
+              <button class="sb-ic" id="exRefresh" title="Refresh"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"/></svg></button>
+              <button class="sb-ic" id="exCollapse" title="Collapse All"><svg viewBox="0 0 16 16"><path d="M4.5 6 8 2.5 11.5 6M4.5 10 8 13.5 11.5 10"/></svg></button>
+            </div>
+          </div>
+          <div class="sb-root hidden" id="rootName"></div>
+          <div id="tree" tabindex="0"></div>
+          </div>
+          <div class="sb-view" id="viewGit" hidden></div>
+        </div>
+      </aside>
+      <div id="sbResizer" class="resizer col" title="Drag to resize · double-click to reset"></div>
+
+      <div id="main">
+        <!-- editor, with the language picker floating inside it -->
+        <div id="editorWrap">
+          <div id="container" class="empty"></div>
+
+          <div id="welcome">
+            <div class="w-mark">EXCALIBUR</div>
+            <div class="w-sub">Nothing open yet.</div>
+            <div class="w-actions">
+              <button class="ex-btn" id="wNew" data-magnetic>New File</button>
+              <button class="ex-btn" id="wOpen" data-magnetic>Open Folder</button>
+            </div>
+            <div class="w-keys">
+              <span>New file</span><span><kbd>⌘</kbd> <kbd>N</kbd></span>
+              <span>Toggle explorer</span><span><kbd>⌘</kbd> <kbd>B</kbd></span>
+              <span>Toggle terminal</span><span><kbd>⌘</kbd> <kbd>J</kbd></span>
+              <span>Save</span><span><kbd>⌘</kbd> <kbd>S</kbd></span>
+            </div>
+          </div>
+
+          <div id="diffView">
+            <div class="dv-head"><span class="dv-title" id="dvTitle"></span><span class="dv-sub" id="dvSub"></span>
+              <button class="sb-ic" id="dvClose" title="Close (Esc)"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+            <div id="dvBody"></div>
+          </div>
+
+          <div id="langDock" class="select-none">
+            <div id="polyglot" role="listbox"></div>
+            <button id="toggleLang" aria-haspopup="listbox" aria-expanded="false">
+              <span class="dot"></span><span class="lbl" id="langLabel">Plain Text</span>
+              <svg class="chev" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="termResizer" class="resizer row" title="Drag to resize"></div>
+
+        <!-- terminal -->
+        <div id="terminalPane" data-open="true">
+          <div class="term-bar"><span>TERMINAL</span>
+            <button class="sb-ic" id="termClose" title="Hide Terminal (⌘J)"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+          </div>
+          <div id="terminal"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer id="statusbar" class="select-none">
+      <div class="st-left">
+        <button class="st-item" id="stBranch" hidden><svg viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="6" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.6c0 2.2-3 2-6.1 3.3"/></svg><span id="stBranchName"></span></button>
+        <button class="st-item" id="stSync" hidden title="Sync changes"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 0 1-8.6 3.4M3 8a5 5 0 0 1 8.6-3.4M3 12v-1.8h1.8M13 4v1.8h-1.8"/></svg><span id="stSyncText"></span></button>
+        <span class="st-item static" id="stChanges" hidden></span>
+      </div>
+      <div class="st-right">
+        <span class="st-item static" id="stPos">Ln 1, Col 1</span>
+      </div>
     </footer>
-   
-    <script src="../src/index.js"></script>
-    <script src="../src/renderer.js"></script>
-<script src="package/min/vs/loader.js"></script>
-<script src="../node_modules/xterm/lib/xterm.js"></script>
-		<script>
 
-
-      var jetbrains_font = new FontFace('JetBrains-Regular', 'url(../src/assets/fonts/JetBrainsMono-Regular.ttf)');
-jetbrains_font.load().then(function(loaded_face) {
-	document.fonts.add(loaded_face);
-  	document.body.style.fontFamily = "JetBrains-Regular";
-}).catch(function(error) {
-	// error occurred
-});
-			require.config({ paths: { vs: 'package/min/vs' } });
-			require(['vs/editor/editor.main'], function () {
-				monaco.editor.defineTheme('myTheme', {
-	base: 'vs-dark',
-	inherit: true,
-	rules: [{ background: '292929' }],
-	colors: {
-		/*'editor.foreground': '#000000',*/
-    /*'editor.foreground': '#00fbff',*/
-    /*'editor.foreground': '#00fbff',*/
-		'editor.background': '#292929',
-    'editor.selectionBackground': '#4A4A4A',
-    /*'editor.background': '#ffffff',
-		'editorCursor.foreground': '#8B0000',
-		'editor.lineHighlightBackground': '#0000FF20',
-		'editorLineNumber.foreground': '#008800',
-		'editor.selectionBackground': '#88000030',
-		'editor.inactiveSelectionBackground': '#88000015'*/
-	} 
-});
-monaco.editor.setTheme('myTheme');
-
-monaco.editor.create(document.getElementById('container'), {
-	value: ['function x() {', '\tconsole.log("Hello world!");', '}'].join('\n'),
-					language: 'javascript',
-          fontFamily: "JetBrains-Regular",
-	/*fontSize: 20*/
-          fontSize: 12,
-          automaticLayout: true, /* This code makes the editor responsive */
-          renderLineHighlight: "none"/* This removes selection borders */
-          
-});
-     
-			});
-      
-      // Plain Text
-      document.getElementById ("plainText").addEventListener ("click", usePlain, false);
-
-function usePlain() {
-  editor.setOption('mode', 'text/plain');
-}
-
-// Html
-document.getElementById ("html").addEventListener ("click", useHtml, false);
-
-function useHtml() {
-  editor.setOption('mode', 'text/html');
-}
-
-// CSS
-document.getElementById ("css").addEventListener ("click", useCSS, false);
-
-function useCSS() {
-  editor.setOption('mode', 'text/css');
-}
-
-// JavaScript
-document.getElementById ("javascript").addEventListener ("click", useJavaScript, false);
-
-function useJavaScript() {
-  editor.setOption('mode', 'text/javascript');
-  
-}
-
-document.getElementById ("toggleLang").addEventListener ("click", polyglotBtn, false);
-
-function polyglotBtn() {
-  var polygotBox = document.getElementById("polyglot");
-  if (polygotBox.style.display === "flex") {
-    polygotBox.style.display = "none";
-  } 
-  else {
-    polygotBox.style.display = "flex";
-  }
-}
-
-document.getElementById ("toggleLang").addEventListener ("focusout", focusOut, false);
- 
-function focusOut()  {
-  var polygotBox = document.getElementById("polyglot");
-  if (polygotBox.style.display === "flex") {
-    polygotBox.style.display = "none";
-  } 
-  else {
-    polygotBox.style.display = "flex";
-  }
-  
-}
-//var term = new Terminal({
-  //fontSize: 14,
-  //fontFamily: 'JetBrains-Regular',
-  //cursorBlink: true,
-  /*enableBold: true,
-  cols: 80,
-  rows: 40,
-  screenKeys: true
-});
-
-        term.open(document.getElementById("terminal"), false);
-        term.write('Hello from \x1B[1;3;31mxterm.js\x1B[0m $ ')*/
-
-        /*const { api } = require('electron').remote;
-        const xterm = require('xterm');
-        api.receiveData('data', (data) => {
-            console.log(data);
-        });*/
-    
-
-    </script>
-
-
-    
+    <script src="core.js"></script>
+    <script src="terminal.js"></script>
+    <script src="explorer.js"></script>
+    <script src="git.js"></script>
+    <script src="package/min/vs/loader.js"></script>
+    <script src="editor.js"></script>
   </body>
 </html>
