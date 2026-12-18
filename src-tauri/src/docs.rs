@@ -42,7 +42,13 @@ pub fn open_url(url: String) -> Result<(), String> {
 }
 
 #[derive(serde::Serialize)]
-pub struct UpdateInfo { pub current: String, pub latest: String, pub available: bool, pub url: String, pub notes: String, pub published: bool }
+pub struct UpdateInfo {
+    pub current: String, pub latest: String, pub available: bool, pub url: String, pub notes: String, pub published: bool,
+    /// the installer for this computer (macOS disk image), with the checksum GitHub computed for it
+    pub asset_url: String, pub asset_size: u64, pub sha256: String,
+    /// true when the running copy is an installed app that can replace itself
+    pub can_install: bool,
+}
 
 const RELEASES: &str = "https://api.github.com/repos/FrederickBizzardo/Excalibur/releases/latest";
 
@@ -77,9 +83,12 @@ pub async fn update_check() -> Result<UpdateInfo, String> {
     let tag = v.get("tag_name").and_then(|t| t.as_str());
     let Some(tag) = tag else {
         // no release has been published yet (404) or the API is rate limiting
-        return Ok(UpdateInfo { current: current.clone(), latest: current, available: false, url: String::new(), notes: String::new(), published: false });
+        return Ok(UpdateInfo { current: current.clone(), latest: current, available: false, url: String::new(), notes: String::new(), published: false, asset_url: String::new(), asset_size: 0, sha256: String::new(), can_install: false });
     };
+    let (asset_url, asset_size, sha256) = crate::updater::pick_asset(&v);
     Ok(UpdateInfo {
+        can_install: !asset_url.is_empty() && !sha256.is_empty() && crate::updater::installed_app().is_some(),
+        asset_url, asset_size, sha256,
         available: newer(tag, &current),
         latest: tag.trim_start_matches('v').to_string(),
         url: v.get("html_url").and_then(|u| u.as_str()).unwrap_or("https://github.com/FrederickBizzardo/Excalibur/releases").to_string(),

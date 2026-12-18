@@ -411,12 +411,18 @@
     const LIGHT_COLORS = {};
     Object.entries(DARK_THEME.colors).forEach(([k, v]) => { LIGHT_COLORS[k] = lightHex(v, /Foreground$|foreground/.test(k) && !/Background/.test(k)); });
     Object.assign(LIGHT_COLORS, { 'editor.background': '#e5e6e8', 'editorGutter.background': '#e5e6e8', 'editor.lineHighlightBackground': '#dcdde1', 'minimap.background': '#e5e6e8', 'editorCursor.foreground': '#7a56e0', 'editor.selectionBackground': '#c9c2ee', 'editor.inactiveSelectionBackground': '#d6d3ea', 'editorLineNumber.foreground': '#9b9ca4', 'editorLineNumber.activeForeground': '#4a4b55', 'editorIndentGuide.background1': '#d3d4d9', 'editorIndentGuide.activeBackground1': '#b4b5bd', 'editorWidget.background': '#eeeef0', 'editorSuggestWidget.background': '#eeeef0', 'editorHoverWidget.background': '#eeeef0', 'editorSuggestWidget.selectedBackground': '#dcdbf0', 'input.background': '#e2e3e6' });
-    monaco.editor.defineTheme('excalibur-light', {
-      base: 'vs', inherit: true,
-      rules: DARK_THEME.rules.map((r) => ({ ...r, foreground: r.foreground ? lightHex('#' + r.foreground, true).slice(1) : r.foreground })),
-      colors: LIGHT_COLORS,
-    });
+    const LIGHT_RULES = DARK_THEME.rules.map((r) => ({ ...r, foreground: r.foreground ? lightHex('#' + r.foreground, true).slice(1) : r.foreground }));
+    monaco.editor.defineTheme('excalibur-light', { base: 'vs', inherit: true, rules: LIGHT_RULES, colors: LIGHT_COLORS });
     EX.monacoTheme = () => (EX.theme() === 'light' ? 'excalibur-light' : 'excalibur');
+    // the cursor, bracket matching and selection follow the accent colour
+    function defineAccentThemes() {
+      const a = (EX.settings.get('accent') || '#b79cff').toLowerCase();
+      const ink = EX.accentInk ? EX.accentInk(a) : a;
+      const pick = (colors, c) => ({ ...colors, 'editorCursor.foreground': c, 'editorBracketMatch.background': c + '22', 'editorBracketMatch.border': c + '66', 'editorBracketHighlight.foreground1': c });
+      monaco.editor.defineTheme('excalibur', { ...DARK_THEME, colors: pick(DARK_THEME.colors, a) });
+      monaco.editor.defineTheme('excalibur-light', { base: 'vs', inherit: true, rules: LIGHT_RULES, colors: pick(LIGHT_COLORS, ink) });
+    }
+    EX.defineAccentThemes = defineAccentThemes;
 
     /* ---- TypeScript/JS service ---- */
     const ts = monaco.languages.typescript;
@@ -582,13 +588,17 @@
         detectIndentation: false,
         cursorStyle: S.get('cursorStyle'),
         fontLigatures: !!S.get('ligatures'),
+        smoothScrolling: S.get('motion') !== 'reduced',
+        cursorSmoothCaretAnimation: S.get('motion') !== 'reduced' && (!EX.store || EX.store.isOn('caret')) ? 'on' : 'off',
+        cursorBlinking: S.get('motion') === 'reduced' ? 'solid' : 'smooth',
       });
       if (active && !active.page) applyLanguage(active.model.getLanguageId());
     }
     EX.applyEditorSettings = applySettings;
     setTimeout(applySettings, 0);
     EX.settings.onChange(() => applySettings());
-    document.addEventListener('ex-theme', () => { monaco.editor.setTheme(EX.monacoTheme()); });
+    document.addEventListener('ex-theme', () => { EX.defineAccentThemes(); monaco.editor.setTheme(EX.monacoTheme()); });
+    EX.defineAccentThemes();
     window.addEventListener('blur', () => { if (EX.settings.get('autoSave') === 'onBlur') tabs.forEach((t) => { if (t.dirty && t.path && !t.page) save(t); }); });
 
     /* ------------------------------------------------------------ tabs */

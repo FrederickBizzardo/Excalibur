@@ -39,7 +39,7 @@ Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) 
 
 **Themes and Settings.** A welcome screen on first launch lets you pick a dark or light look (the light theme is a soft grey that carries through the whole window), an accent colour, your main language and a few editor options. Everything can be changed later in **Settings** (`⌘,` / `Ctrl+,`), which is organised into Appearance, Editor, IntelliSense, Terminal and General.
 
-**Updates.** Excalibur checks the project's GitHub releases once a day (and from the Excalibur menu, *Check for Updates…*) and tells you when a newer version is available. Installing is manual for now: download it from the releases page.
+**Updates.** Excalibur checks the project's GitHub releases once a day (and from the Excalibur menu, *Check for Updates…*). When a newer version exists it offers **Install and restart**: the app downloads the new version, verifies it against the checksum GitHub published for it and checks its signature, offers to save open files, then replaces itself and reopens. This works on macOS when Excalibur is installed in a folder you can write to (such as Applications); otherwise, or on other systems, it opens the releases page. Updates are only fetched from this repository's releases.
 
 ### Roadmap
 

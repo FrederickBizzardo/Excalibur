@@ -4,7 +4,7 @@
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const EASE_IO = 'cubic-bezier(.76,0,.24,1)';
   const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
-  EX.reduce = reduce;
+  EX.reduce = reduce; // (the Settings "Reduced" choice is applied through html[data-motion] and EX.settings.get('motion'))
 
   /* ---------------------------------------------------------------- settings and theme (shared by every page) */
   const SETTINGS_KEY = 'ex.settings';
@@ -35,22 +35,47 @@
     const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
     return '#' + [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
   }
+  const ACCENT_FAMILY = [["--kt1d1630","#1d1630","#1d1630"],["--kc8b2ff","#c8b2ff","#c8b2ff"],["--kb79cff","#b79cff","#b79cff"],["--ktb79cff","#b79cff","#491eba"],["--ka58aef","#a58aef","#a58aef"],["--kbda4ff","#bda4ff","#bda4ff"],["--ktcdbbff","#cdbbff","#431cae"],["--ktcfc2ff","#cfc2ff","#3b1cac"],["--kd6b8ff","#d6b8ff","#d6b8ff"],["--k8a5cf6","#8a5cf6","#8a5cf6"],["--k3b2a7a","#3b2a7a","#3b2a7a"],["--kte6c9ff","#e6c9ff","#671ba9"],["--kta98bff","#a98bff","#491fc1"],["--ktc9b3ff","#c9b3ff","#481db1"],["--k7a5cc8","#7a5cc8","#7a5cc8"],["--k9d75ff","#9d75ff","#9d75ff"],["--k5b4399","#5b4399","#5b4399"],["--ktd6c4ff","#d6c4ff","#471cab"],["--kte8d9ff","#e8d9ff","#501aa3"]];
   const systemLight = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
-  const effectiveTheme = () => (settings.theme === 'system' ? (systemLight() ? 'light' : 'dark') : settings.theme === 'light' ? 'light' : 'dark');
+  // In "match system" mode the OS theme is read from the window itself: forcing the window to a theme also changes what
+  // matchMedia reports, so matchMedia alone would just echo our own choice back.
+  let osTheme = systemLight() ? 'light' : 'dark';
+  const effectiveTheme = () => (settings.theme === 'system' ? osTheme : settings.theme === 'light' ? 'light' : 'dark');
+  const hslOf = (hex) => { const [r, g, b] = hex2rgb(hex).map((v) => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; };
+  const hexOf = (h, s, l) => { h = ((h % 360) + 360) % 360 / 360; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return '#' + [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''); };
+  // Every purple tint in the stylesheet (text, borders, glows) is a variable; an accent change rotates all of them to the
+  // new hue, keeping each one's own lightness, so the whole app follows rather than just the buttons.
+  function paintAccent(t) {
+    const root = document.documentElement;
+    const a = (settings.accent || DEFAULTS.accent).toLowerCase();
+    const names = ['--accent', ...ACCENT_FAMILY.map((f) => f[0])];
+    if (a === DEFAULTS.accent) { names.forEach((n) => root.style.removeProperty(n)); root.style.removeProperty('--accent-rgb'); return; }
+    const shift = hslOf(a)[0] - hslOf(DEFAULTS.accent)[0];
+    root.style.setProperty('--accent', a);
+    ACCENT_FAMILY.forEach(([name, dark, light]) => {
+      if (name === '--kb79cff') { root.style.setProperty(name, a); return; }
+      if (name === '--ktb79cff') { root.style.setProperty(name, t === 'light' ? lightInk(a) : a); return; }
+      const [h, s, l] = hslOf(t === 'light' ? light : dark);
+      root.style.setProperty(name, hexOf(h + shift, s, l));
+    });
+  }
   function applyTheme() {
     const t = effectiveTheme();
     const root = document.documentElement;
     root.dataset.theme = t;
     root.dataset.motion = settings.motion;
-    const a = (settings.accent || DEFAULTS.accent).toLowerCase();
-    if (a === DEFAULTS.accent) ['--accent', '--kb79cff', '--ktb79cff'].forEach((k) => root.style.removeProperty(k));
-    else {
-      root.style.setProperty('--accent', a); root.style.setProperty('--kb79cff', a);
-      root.style.setProperty('--ktb79cff', t === 'light' ? lightInk(a) : a);
-    }
-    try { const w = window.__TAURI__ && window.__TAURI__.window; if (w) w.getCurrentWindow().setTheme(t).catch(() => {}); } catch (_) {}
+    paintAccent(t);
+    try {
+      const w = window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow();
+      if (w) w.setTheme(settings.theme === 'system' ? null : t).then(() => (settings.theme === 'system' ? w.theme().then((x) => { if (x && x !== osTheme) { osTheme = x; applyTheme(); } }) : null)).catch(() => {});
+    } catch (_) {}
     document.dispatchEvent(new CustomEvent('ex-theme', { detail: t }));
   }
+  // follow the Mac when it switches between light and dark while "match system" is on
+  try {
+    const w = window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow();
+    if (w && w.onThemeChanged) w.onThemeChanged((e) => { osTheme = e.payload === 'light' ? 'light' : 'dark'; if (settings.theme === 'system') applyTheme(); });
+  } catch (_) {}
   EX.settings = {
     defaults: DEFAULTS,
     get: (k) => settings[k],
@@ -67,8 +92,9 @@
     applyTheme,
   };
   EX.theme = effectiveTheme;
+  EX.accentInk = lightInk;
   applyTheme();
-  try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); }); } catch (_) {}
+  try { if (!(window.__TAURI__ && window.__TAURI__.window)) matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { osTheme = systemLight() ? 'light' : 'dark'; if (settings.theme === 'system') applyTheme(); }); } catch (_) {}
 
   /* ---------------------------------------------------------------- Tauri API (read lazily) */
   // Every backend call goes through here: failures become readable messages (and a toast unless the caller handles it)
@@ -462,6 +488,30 @@
   };
 
   /* ---------------------------------------------------------------- updates (checks the project's GitHub releases) */
+  // Downloads the new version, checks it, and swaps it in after a restart, all inside the app.
+  EX.installUpdate = async function (r) {
+    const box = EX.el('div', 'upd', '<div class="upd-card"><div class="upd-t">Updating Excalibur</div><div class="upd-s">Starting\u2026</div><div class="upd-bar"><i></i></div><div class="upd-x"></div></div>');
+    document.body.appendChild(box);
+    requestAnimationFrame(() => box.classList.add('on'));
+    const bar = box.querySelector('.upd-bar i'), sub = box.querySelector('.upd-s'), extra = box.querySelector('.upd-x');
+    let off = null;
+    const close = () => { box.classList.remove('on'); setTimeout(() => box.remove(), 400); if (off) off(); };
+    try { off = await window.__TAURI__.event.listen('update-progress', (e) => { const p = e.payload; sub.textContent = p.text + (p.phase === 'download' ? ' \u2014 ' + p.percent + '%' : '\u2026'); bar.style.width = (p.phase === 'download' ? p.percent * 0.8 : p.phase === 'verify' ? 85 : p.phase === 'prepare' ? 92 : 100) + '%'; }); } catch (_) {}
+    try {
+      await EX.invoke('update_download', { url: r.asset_url, sha256: r.sha256, size: r.asset_size });
+      sub.textContent = 'Ready to install ' + r.latest;
+      const ok = EX.tabs && EX.tabs.guardDirty ? await EX.tabs.guardDirty() : true; // offers to save open work first
+      if (!ok) { sub.textContent = 'Update downloaded. Choose Check for Updates again when you are ready to restart.'; setTimeout(close, 3500); return; }
+      sub.textContent = 'Restarting Excalibur\u2026';
+      await EX.invoke('update_apply');
+    } catch (err) {
+      sub.textContent = 'The update could not be installed.';
+      extra.innerHTML = '<p>' + EX.esc(EX.errText(err)) + '</p><div class="upd-btns"><button class="upd-b" data-a="web">Open the releases page</button><button class="upd-b" data-a="x">Close</button></div>';
+      box.classList.add('err');
+      extra.querySelector('[data-a="x"]').onclick = close;
+      extra.querySelector('[data-a="web"]').onclick = () => { EX.invoke('open_url', { url: r.url }, { quiet: true }).catch(() => {}); close(); };
+    }
+  };
   EX.checkUpdates = async function (manual) {
     if (!window.__TAURI__) return;
     try {
@@ -470,12 +520,13 @@
       if (r.available) {
         const skip = (() => { try { return localStorage.getItem('ex.update.skip'); } catch (_) { return null; } })();
         if (!manual && skip === r.latest) return;
+        const notes = (r.notes || '').replace(/[#*`]/g, '').replace(/\s+/g, ' ').slice(0, 240);
         const choice = await EX.modal({
           title: 'Excalibur ' + r.latest + ' is available',
-          text: 'You have ' + r.current + '.' + (r.notes ? ' ' + r.notes.replace(/[#*`]/g, '').slice(0, 280) : '') + ' Download the new version from the releases page, then replace the app.',
-          buttons: [{ label: 'Skip this version', value: 'skip' }, { label: 'Later', value: 'later' }, { label: 'Download', kind: 'primary', value: 'get' }],
+          text: 'You have ' + r.current + '.' + (notes ? ' ' + notes + '\u2026' : '') + (r.can_install ? ' Excalibur can download, check and install it for you, then restart.' : ' Download the new version from the releases page, then replace the app.'),
+          buttons: [{ label: 'Skip this version', value: 'skip' }, { label: 'Later', value: 'later' }, { label: r.can_install ? 'Install and restart' : 'Download', kind: 'primary', value: 'get' }],
         });
-        if (choice === 'get') EX.invoke('open_url', { url: r.url }, { quiet: true });
+        if (choice === 'get') { if (r.can_install) EX.installUpdate(r); else EX.invoke('open_url', { url: r.url }, { quiet: true }); }
         else if (choice === 'skip') { try { localStorage.setItem('ex.update.skip', r.latest); } catch (_) {} }
       } else if (manual) {
         EX.toast(r.published ? 'Excalibur ' + r.current + ' is the latest version' : 'You are on ' + r.current + ' \u2014 no newer release has been published yet');

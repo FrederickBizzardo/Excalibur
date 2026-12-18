@@ -24,11 +24,11 @@
     const root = document.createElement('div');
     root.className = 'wl'; root.dataset.step = '0';
     root.innerHTML = `
-      <div class="wl-bg"><i class="b1"></i><i class="b2"></i><i class="b3"></i><span class="wl-grid"></span><span class="wl-noise"></span><span class="wl-glow"></span></div>
+      <div class="wl-bg"><i class="b1"><b></b></i><i class="b2"><b></b></i><i class="b3"><b></b></i><span class="wl-grid"></span><span class="wl-noise"></span><span class="wl-glow"></span></div>
       <header class="wl-top"><div class="wl-brand"><img src="assets/images/logo.png" alt="" />Excalibur</div><div class="wl-right"><span class="wl-count"><b id="wlN">01</b> / 0${TOTAL}</span><button class="wl-skip" id="wlSkip">Skip</button></div></header>
       <main class="wl-stage">
         <section class="wl-step">
-          <svg class="wl-sword fx" style="--d:0" viewBox="0 0 100 100" pathLength="1"><g transform="rotate(35 50 50)"><path class="glow" pathLength="1" d="M50 6 L57 56 L50 63 L43 56 Z"/><path pathLength="1" d="M31 63 H69" style="--d:300"/><path pathLength="1" d="M50 63 V84" style="--d:500"/><circle pathLength="1" cx="50" cy="89" r="4.5" style="--d:700"/></g></svg>
+          <div class="wl-logo-wrap fx" style="--d:0"><img class="wl-logo" src="assets/images/logo.png" alt="Excalibur" draggable="false" /></div>
           ${word('EXCALIBUR')}
           ${mask('<p class="wl-p" style="margin-top:26px">A quiet place to write code. Real errors, one-click fixes and built-in lessons, all offline.</p>', 900)}
           <div class="wl-marquee fx" style="--d:1200"><div><span>Offline</span><span>Open source</span><span>80 languages</span><span>One-click fixes</span><span>Learn as you go</span><span>Offline</span><span>Open source</span><span>80 languages</span><span>One-click fixes</span><span>Learn as you go</span></div></div>
@@ -90,7 +90,29 @@
     let cur = -1, busy = false, typer = null;
 
     // magnetic buttons and the cursor glow
-    root.addEventListener('pointermove', (e) => { root.style.setProperty('--mx', e.clientX + 'px'); root.style.setProperty('--my', e.clientY + 'px'); });
+    // Pointer-follow: raw positions are only recorded here; a single requestAnimationFrame loop eases toward them, so
+    // the glow glides and the background layers drift in parallax instead of jumping with every mouse event.
+    const glow = root.querySelector('.wl-glow');
+    const ptr = { x: innerWidth / 2, y: innerHeight * 0.4, gx: innerWidth / 2, gy: innerHeight * 0.4, nx: 0, ny: 0, tx: 0, ty: 0 };
+    const still = EX.settings.get('motion') === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    root.addEventListener('pointermove', (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.tx = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2)); ptr.ty = Math.max(-1, Math.min(1, (e.clientY / innerHeight - 0.5) * 2)); root.classList.add('moved'); });
+    root.addEventListener('pointerleave', () => { ptr.tx = 0; ptr.ty = 0; });
+    let last = performance.now(), raf = 0;
+    const tick = (now) => {
+      if (!root.isConnected) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const k = 1 - Math.pow(0.0008, dt);        // frame-rate independent easing
+      const kp = 1 - Math.pow(0.02, dt);
+      ptr.gx += (ptr.x - ptr.gx) * k; ptr.gy += (ptr.y - ptr.gy) * k;
+      ptr.nx += (ptr.tx - ptr.nx) * kp; ptr.ny += (ptr.ty - ptr.ny) * kp;
+      if (!still) {
+        glow.style.transform = `translate3d(${ptr.gx.toFixed(1)}px, ${ptr.gy.toFixed(1)}px, 0)`;
+        root.style.setProperty('--nx', ptr.nx.toFixed(4)); root.style.setProperty('--ny', ptr.ny.toFixed(4));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', () => { last = performance.now(); });
     root.querySelectorAll('.wl-btn, .wl-back, .wl-skip').forEach((b) => {
       b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px, ${(e.clientY - r.top - r.height / 2) * 0.25}px)`; });
       b.addEventListener('pointerleave', () => { b.style.transform = ''; });

@@ -1096,3 +1096,33 @@ html.theme-fade, html.theme-fade * { transition: background-color .45s ease, col
 html[data-theme="light"] { --raise-2: #d3d4d9; }
 html[data-theme="light"] .sg-switch { background: #c4c5cb; }
 .sg-row.wide .sg-t { flex: 0 0 auto; }
+
+/* in-app update progress */
+.upd { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; background: rgba(0, 0, 0, 0); backdrop-filter: blur(0); transition: background-color .4s, backdrop-filter .4s; pointer-events: none; }
+.upd.on { background: rgba(0, 0, 0, .35); backdrop-filter: blur(6px); pointer-events: auto; }
+.upd-card { width: min(380px, 86vw); background: var(--panel); border: 1px solid var(--line-soft); border-radius: 18px; padding: 22px 24px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); transform: translateY(16px) scale(.97); opacity: 0; transition: transform .6s var(--ease-out), opacity .4s; }
+.upd.on .upd-card { transform: none; opacity: 1; }
+.upd-t { font-size: 15px; font-weight: 600; color: var(--text-hi); margin-bottom: 6px; }
+.upd-s { font-size: 12px; color: var(--text); min-height: 18px; }
+.upd-bar { height: 4px; border-radius: 4px; background: var(--raise-2); margin-top: 14px; overflow: hidden; }
+.upd-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width .35s var(--ease-out); }
+.upd.err .upd-bar { display: none; }
+.upd-x p { font-size: 12px; color: var(--danger); margin: 12px 0 14px; line-height: 1.5; }
+.upd-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.upd-b { font: inherit; font-size: 12px; padding: 6px 14px; border-radius: 9px; border: 1px solid var(--line-soft); background: var(--raise); color: var(--text-hi); cursor: pointer; }
+
+/* ================================================================ cursors: the text cursor only where you can type or read-select */
+html, body { cursor: default; -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"], .monaco-editor, .monaco-editor *, .xterm, .xterm *, .monaco-hover, .monaco-hover *,
+.as-lbody, .as-lbody *, .pg-body, .pg-body *, .selectable, .selectable *, .upd-x, .toast span { -webkit-user-select: text; user-select: text; }
+input, textarea, [contenteditable="true"] { cursor: text; }
+.as-lbody, .pg-body, .monaco-hover { cursor: text; }
+button, [role="button"], [role="switch"], select, label, a, .tab, .row, .lang-item, .st-card, .sg-cat, .sg-theme, .sg-acc, .wl-tc, .wl-sw, .wl-lg, .as-les, .gsec-h { cursor: pointer; }
+.wl, .wl * { cursor: default; } .wl button, .wl input[type="range"] { cursor: pointer; }
+.resizer.col { cursor: col-resize; } .resizer.row { cursor: row-resize; }
+
+/* Settings -> Animations -> Reduced: no decorative motion anywhere in the app */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+}

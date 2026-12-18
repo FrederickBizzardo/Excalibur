@@ -135,7 +135,7 @@
       guides: { bracketPairs: isOn('rainbow'), indentation: true },
       minimap: { enabled: isOn('minimap'), renderCharacters: false, scale: 1 },
       wordWrap: isOn('wrap') ? 'on' : 'off',
-      cursorSmoothCaretAnimation: isOn('caret') ? 'on' : 'off',
+      cursorSmoothCaretAnimation: isOn('caret') && EX.settings.get('motion') !== 'reduced' ? 'on' : 'off',
       renderWhitespace: isOn('sticky') ? 'all' : 'none',
     });
     document.body.classList.toggle('no-errorlens', !isOn('errorlens'));

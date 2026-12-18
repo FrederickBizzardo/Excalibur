@@ -1,5 +1,6 @@
 mod assistant;
 mod docs;
+mod updater;
 mod fs;
 mod git;
 mod lint;
@@ -144,6 +145,8 @@ pub fn run() {
             docs::doc_fetch,
             docs::open_url,
             docs::update_check,
+            updater::update_download,
+            updater::update_apply,
             fs::fs_read_dir,
             fs::fs_read_file,
             fs::fs_write_file,
