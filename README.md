@@ -1,6 +1,8 @@
 # Excalibur
 Minimalistic and distraction free - Code Editor
 
+> 🦀 **Built in Rust.** Excalibur's core is written in Rust: the app shell and native features ([Tauri](https://tauri.app)), the error analysis and one-click fixes, the offline knowledge engine, the terminal backend, Git, and the in-app updater.
+
 <p align="center">
   <img src="docs/screenshots/editor.png" alt="Excalibur: a Python file with an error underlined and a one-click fix card" width="860">
 </p>
