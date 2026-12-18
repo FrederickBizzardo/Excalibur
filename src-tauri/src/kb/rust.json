@@ -1,0 +1,132 @@
+[
+{
+"id": "rs-hello",
+"lang": "rust",
+"kind": "lesson",
+"title": "Hello, Rust",
+"order": 1,
+"level": 1,
+"tags": "hello println main start first program cargo",
+"body": "```rust\nfn main() {\n    let name = \"Ada\";\n    println!(\"Hello, {name}!\");\n}\n```\n`println!` is a *macro* (note the `!`). Run with **Run Rust**, or `cargo run` in a project."
+},
+{
+"id": "rs-vars",
+"lang": "rust",
+"kind": "lesson",
+"title": "Variables and mutability",
+"order": 2,
+"level": 1,
+"tags": "let mut variable immutable type shadow const",
+"body": "```rust\nlet x = 5;          // immutable by default\nlet mut n = 0;      // mutable\nn += 1;\nlet x = x * 2;      // shadowing: a new x\nlet t: (i32, f64) = (1, 2.0);\nconst MAX: u32 = 100;\n```\nRust infers types, but you can write them: `let y: u8 = 3;`"
+},
+{
+"id": "rs-ownership",
+"lang": "rust",
+"kind": "lesson",
+"title": "Ownership",
+"order": 3,
+"level": 1,
+"tags": "ownership move borrow reference memory owner drop value",
+"body": "Every value has **one owner**; when the owner goes out of scope the value is freed.\n\n```rust\nlet a = String::from(\"hi\");\nlet b = a;              // ownership MOVES to b\n// println!(\"{a}\");     // error: a was moved\nlet c = b.clone();      // explicit copy\n```\nSimple types like `i32` are `Copy`, so they are copied instead of moved."
+},
+{
+"id": "rs-borrow",
+"lang": "rust",
+"kind": "lesson",
+"title": "Borrowing and references",
+"order": 4,
+"level": 1,
+"tags": "borrow reference & mut lifetime immutable mutable",
+"body": "```rust\nfn len(s: &String) -> usize { s.len() }       // borrow, don't take\nfn add(v: &mut Vec<i32>) { v.push(1); }       // mutable borrow\n\nlet mut v = vec![];\nadd(&mut v);\n```\nRules: any number of `&` readers **or** exactly one `&mut` writer at a time. That is what prevents data races."
+},
+{
+"id": "rs-struct",
+"lang": "rust",
+"kind": "lesson",
+"title": "Structs and enums",
+"order": 5,
+"level": 1,
+"tags": "struct enum impl method match type field",
+"body": "```rust\nstruct Point { x: f64, y: f64 }\nimpl Point {\n    fn new(x: f64, y: f64) -> Self { Self { x, y } }\n    fn dist(&self) -> f64 { (self.x.powi(2) + self.y.powi(2)).sqrt() }\n}\nenum Shape { Circle(f64), Rect { w: f64, h: f64 } }\nmatch shape {\n    Shape::Circle(r) => 3.14 * r * r,\n    Shape::Rect { w, h } => w * h,\n}\n```"
+},
+{
+"id": "rs-option",
+"lang": "rust",
+"kind": "lesson",
+"title": "Option and Result",
+"order": 6,
+"level": 1,
+"tags": "option result some none ok err unwrap question mark error handling",
+"body": "Rust has no null and no exceptions — absence and failure are values.\n\n```rust\nfn parse(s: &str) -> Result<i32, std::num::ParseIntError> {\n    let n: i32 = s.trim().parse()?;   // ? returns the error early\n    Ok(n)\n}\nif let Some(x) = v.first() { println!(\"{x}\"); }\nlet n = parse(\"5\").unwrap_or(0);\n```\nAvoid `.unwrap()` in real code: it panics on `None`/`Err`."
+},
+{
+"id": "rs-collections",
+"lang": "rust",
+"kind": "lesson",
+"title": "Vec, HashMap and iterators",
+"order": 7,
+"level": 1,
+"tags": "vec hashmap iterator map filter collect list dictionary loop",
+"body": "```rust\nlet mut v = vec![3, 1, 2];\nv.push(4);\nlet doubled: Vec<i32> = v.iter().map(|n| n * 2).collect();\nlet evens = v.iter().filter(|n| *n % 2 == 0).count();\nfor (i, n) in v.iter().enumerate() {}\n\nuse std::collections::HashMap;\nlet mut m = HashMap::new();\nm.insert(\"a\", 1);\nif let Some(n) = m.get(\"a\") {}\n```"
+},
+{
+"id": "rs-traits",
+"lang": "rust",
+"kind": "lesson",
+"title": "Traits and generics",
+"order": 8,
+"level": 2,
+"tags": "trait generic impl dyn bound interface derive",
+"body": "```rust\ntrait Speak { fn speak(&self) -> String; }\nstruct Dog;\nimpl Speak for Dog { fn speak(&self) -> String { \"woof\".into() } }\nfn talk<T: Speak>(t: &T) { println!(\"{}\", t.speak()); }\n\n#[derive(Debug, Clone, PartialEq)]\nstruct Id(u32);\n```"
+},
+{
+"id": "rs-lifetimes",
+"lang": "rust",
+"kind": "lesson",
+"title": "Lifetimes",
+"order": 9,
+"level": 3,
+"tags": "lifetime a annotation reference outlive dangling",
+"body": "A lifetime says how long a reference is valid.\n\n```rust\nfn longest<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.len() > b.len() { a } else { b }\n}\n```\nThe `'a` links the output to the inputs. Most of the time the compiler infers lifetimes for you."
+},
+{
+"id": "rs-concurrency",
+"lang": "rust",
+"kind": "lesson",
+"title": "Threads and async",
+"order": 10,
+"level": 3,
+"tags": "thread spawn arc mutex channel tokio async await concurrency",
+"body": "```rust\nuse std::sync::{Arc, Mutex};\nlet n = Arc::new(Mutex::new(0));\nlet hs: Vec<_> = (0..4).map(|_| {\n    let n = Arc::clone(&n);\n    std::thread::spawn(move || *n.lock().unwrap() += 1)\n}).collect();\nfor h in hs { h.join().unwrap(); }\n```\nFor async, add the `tokio` crate and mark `main` with `#[tokio::main]`."
+},
+{
+"id": "rs-readfile",
+"lang": "rust",
+"kind": "snippet",
+"title": "Read a file in Rust",
+"order": 0,
+"level": 1,
+"tags": "read file fs string text lines",
+"body": "```rust\nlet text = std::fs::read_to_string(\"data.txt\")?;\nfor line in text.lines() { println!(\"{line}\"); }\n```\nUse `?` inside a function that returns `Result<(), Box<dyn std::error::Error>>`."
+},
+{
+"id": "rs-sort",
+"lang": "rust",
+"kind": "snippet",
+"title": "Sort a Vec in Rust",
+"order": 0,
+"level": 1,
+"tags": "sort vec order key reverse list",
+"body": "```rust\nv.sort();                          // in place\nv.sort_by(|a, b| b.cmp(a));        // descending\npeople.sort_by_key(|p| p.age);\nlet mut f = vec![2.5, 1.0];\nf.sort_by(|a, b| a.partial_cmp(b).unwrap());\n```"
+},
+{
+"id": "rs-http",
+"lang": "rust",
+"kind": "snippet",
+"title": "HTTP request in Rust",
+"order": 0,
+"level": 1,
+"tags": "http request get api reqwest fetch json",
+"body": "```rust\n// Cargo.toml: reqwest = { version = \"0.12\", features = [\"json\"] }, tokio\nlet body = reqwest::get(\"https://api.github.com\").await?.text().await?;\n```"
+}
+]

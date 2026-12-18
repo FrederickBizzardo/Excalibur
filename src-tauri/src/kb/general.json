@@ -1,0 +1,82 @@
+[
+{
+"id": "gen-start",
+"lang": "general",
+"kind": "lesson",
+"title": "How a program runs",
+"order": 1,
+"level": 1,
+"tags": "program execute basics start beginner compile interpret",
+"body": "A program is a list of instructions the computer follows from top to bottom.\n\n- An **interpreted** language (Python, JavaScript, Ruby) is read and run directly.\n- A **compiled** language (Rust, Go, C, C++, Java) is translated first, then run.\n\nEvery program does the same four things: take **input**, keep **state** in variables, make **decisions**, and produce **output**."
+},
+{
+"id": "gen-vars",
+"lang": "general",
+"kind": "lesson",
+"title": "Variables and types",
+"order": 2,
+"level": 1,
+"tags": "variable type number string boolean value assign",
+"body": "A variable is a name for a value. Common types are numbers, text (strings), true/false (booleans), and collections (lists, maps).\n\nPick names that say what the value *is*: `userCount`, not `x`. Naming style differs per language — `snake_case` in Python/Rust, `camelCase` in JavaScript/Java."
+},
+{
+"id": "gen-control",
+"lang": "general",
+"kind": "lesson",
+"title": "Decisions and loops",
+"order": 3,
+"level": 1,
+"tags": "if else loop for while condition branch iterate",
+"body": "**Decisions** choose what runs: `if` this, `else` that.\n**Loops** repeat: `for` each item in a collection, or `while` a condition holds.\n\nTwo habits that prevent most bugs: make sure every loop has a way to end, and handle the \"nothing found\" case before the \"found\" case."
+},
+{
+"id": "gen-func",
+"lang": "general",
+"kind": "lesson",
+"title": "Functions",
+"order": 4,
+"level": 1,
+"tags": "function method reuse parameter argument return",
+"body": "A function packages steps under a name so you can reuse them. It takes **parameters** (inputs) and may **return** a result.\n\nGood functions do one thing, have a clear name, and avoid changing things outside themselves. If you cannot name it simply, it probably does too much."
+},
+{
+"id": "gen-debug",
+"lang": "general",
+"kind": "lesson",
+"title": "Debugging method",
+"order": 5,
+"level": 1,
+"tags": "debug bug find fix troubleshoot print breakpoint",
+"body": "1. **Reproduce** it — find the smallest input that fails.\n2. **Read the message** — the last line says *what*, the lines above say *where*.\n3. **Isolate** — print values (or use the terminal) just before the failing line.\n4. **Change one thing** at a time and run again.\n\nIn Excalibur, red underlines show problems as you type; hover for the reason and click **Apply** for the fix."
+},
+{
+"id": "gen-data",
+"lang": "general",
+"kind": "lesson",
+"title": "Collections: lists, maps, sets",
+"order": 6,
+"level": 1,
+"tags": "list array map dictionary set collection data structure",
+"body": "- **List/array** — ordered items, accessed by position.\n- **Map/dictionary** — values looked up by a key; fast to search.\n- **Set** — unique items, fast \"is it in here?\" checks.\n\nChoose by the question you ask most: \"what is the 3rd item?\" → list; \"what is the price of X?\" → map; \"have I seen this?\" → set."
+},
+{
+"id": "gen-sort",
+"lang": "general",
+"kind": "snippet",
+"title": "Sorting algorithms",
+"order": 0,
+"level": 1,
+"tags": "sort order ascending algorithm bubble quick merge",
+"body": "Use your language's built-in sort — it is faster and better tested than hand-written ones. Write your own only to learn:\n\n```text\nrepeat until no swaps happen:\n    for each neighbouring pair (a, b):\n        if a > b: swap them        # bubble sort, O(n²)\n```"
+},
+{
+"id": "gen-git",
+"lang": "general",
+"kind": "lesson",
+"title": "Git in five commands",
+"order": 7,
+"level": 1,
+"tags": "git version control commit branch push pull",
+"body": "```bash\ngit status            # what changed?\ngit add -A            # stage everything\ngit commit -m \"msg\"   # save a snapshot\ngit pull              # get others' changes\ngit push              # share yours\n```\nExcalibur's **Source Control** tab does all of these with buttons."
+}
+]

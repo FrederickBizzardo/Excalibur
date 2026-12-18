@@ -7,7 +7,7 @@
   /* ------------------------------------------------------------ languages */
   const LANGS = [
     { id: 'plaintext', label: 'Plain Text', color: '#707070', ext: ['txt', 'log', ''] },
-    { id: 'html', label: 'HTML', color: '#F0777F', ext: ['html', 'htm'] },
+    { id: 'html', label: 'HTML', color: '#F0777F', ext: ['html', 'htm', 'vue', 'svelte', 'astro'] },
     { id: 'css', label: 'CSS', color: '#7AA2F7', ext: ['css'] },
     { id: 'javascript', label: 'JavaScript', color: '#E5C07B', ext: ['js', 'mjs', 'cjs', 'jsx'] },
     { id: 'typescript', label: 'TypeScript', color: '#6FCFCF', ext: ['ts', 'tsx'] },
@@ -17,12 +17,18 @@
     { id: 'cpp', label: 'C++', color: '#7FB5E8', ext: ['c', 'h', 'cpp', 'cc', 'hpp'] },
     { id: 'rust', label: 'Rust', color: '#E58AAE', ext: ['rs'] },
   ];
-  const DEFAULT_EXT = { plaintext: 'txt', html: 'html', css: 'css', javascript: 'js', typescript: 'ts', json: 'json', python: 'py', java: 'java', cpp: 'cpp', rust: 'rs' };
+  (EX.MORE_LANGS || []).forEach((l) => { if (!LANGS.some((x) => x.id === l.id) && !LANGS.some((x) => x.ext.some((e) => l.ext.includes(e) && e === ''))) LANGS.push(l); });
+  const DEFAULT_EXT = { plaintext: 'txt', html: 'html', css: 'css', javascript: 'js', typescript: 'ts', json: 'json', python: 'py', java: 'java', cpp: 'cpp', rust: 'rs', php: 'php' };
+  LANGS.forEach((l) => { if (!(l.id in DEFAULT_EXT)) DEFAULT_EXT[l.id] = l.ext[0] || 'txt'; });
   // languages that can be executed (HTML / CSS / JSON / plain text are not programs)
-  const RUNNABLE = { javascript: 1, typescript: 1, python: 1, java: 1, cpp: 1, rust: 1 };
+  const RUNNABLE = { javascript: 1, typescript: 1, python: 1, java: 1, cpp: 1, rust: 1, go: 1, ruby: 1, php: 1, perl: 1, lua: 1, r: 1, julia: 1, elixir: 1, dart: 1, swift: 1, shell: 1, powershell: 1, coffeescript: 1, clojure: 1, scala: 1, csharp: 1, kotlin: 1, fsharp: 1, pascal: 1, 'objective-c': 1 };
   EX.langForPath = (p) => langForPath(p);
   const langById = (id) => LANGS.find((l) => l.id === id) || LANGS[0];
   const langForPath = (p) => {
+    const base = (p || '').split(/[\\/]/).pop();
+    if (/^Dockerfile(\..*)?$/i.test(base)) return 'dockerfile';
+    if (/^(Makefile|makefile|GNUmakefile)$/.test(base)) return 'shell';
+    if (/^(Gemfile|Rakefile|Podfile|Vagrantfile)$/.test(base)) return 'ruby';
     const e = P.ext(p);
     return (LANGS.find((l) => l.ext.includes(e)) || LANGS[0]).id;
   };
@@ -39,11 +45,42 @@
     number: 'F2A66B',
     comment: '6E6E6E',
     punct: '8A8A8A',
-    ident: 'D6D6D6',
+    ident: 'E6E6E6',
+    placeholder: '4FC3F7', // {name}  %s  ${x}  — the part of a string that is replaced by a value
+    param: 'F2B27C',
   };
+
+  // the bits of a string that get replaced by values: {name}  {}  %s  %d  ${x}
+  function placeholderRules(kind) {
+    if (kind === 'printf') return [[/%[-#+0,(]*\d*(?:\.\d+)?(?:ll|l|h|z)?[sdifxXcobeEgGaAnpu%]/, 'string.placeholder']];
+    if (kind === 'python') return [
+      [/%(?:\([^)]*\))?[-#+0 ]*\d*(?:\.\d+)?[sdifrxXeEgGc%]/, 'string.placeholder'],
+      [/\{\{|\}\}/, 'string'],
+      [/\{[\w.\[\]]*(?:![rsa])?(?::[^}'"]*)?\}/, 'string.placeholder'],
+    ];
+    if (kind === 'brace') return [[/\{\{|\}\}/, 'string'], [/\{[\w.]*(?::[^}"]*)?\}/, 'string.placeholder']];
+    return [];
+  }
+  function quoted(q, ph) {
+    const ex = ph.length ? '%{}' : '';
+    return [...ph, [new RegExp('[^\\\\' + q + ex + ']+'), 'string'], ...(ph.length ? [[/[%{}]/, 'string']] : []), [/\\./, 'string.escape'], [new RegExp(q), 'string', '@pop'], [/$/, 'string', '@pop']];
+  }
+  // Python f-strings: {expression!r:format} gets its own colours
+  function fstring(q, triple) {
+    const end = triple ? new RegExp(q + q + q) : new RegExp(q);
+    return [
+      [/\{\{|\}\}/, 'string'],
+      [/\{/, { token: 'string.placeholder', next: '@fexpr' }],
+      [new RegExp('[^\\\\' + q + '{}]+'), 'string'],
+      [/\\./, 'string.escape'],
+      [end, 'string', '@pop'],
+      ...(triple ? [[new RegExp(q), 'string'], [/[{}]/, 'string']] : [[/[{}]/, 'string'], [/$/, 'string', '@pop']]),
+    ];
+  }
 
   function keywordLanguage(o) {
     const slash = !o.hash;
+    const ph = placeholderRules(o.ph);
     return {
       defaultToken: '',
       decl: o.decl, modifier: o.modifier, control: o.control, constant: o.constant, types: o.types || [],
@@ -51,14 +88,21 @@
         root: [
           ...(slash ? [[/\/\/.*$/, 'comment'], [/\/\*/, 'comment', '@comment']] : [[/#.*$/, 'comment']]),
           ...(o.cpp ? [[/#\s*[a-z]+/, 'keyword.decl']] : []),
-          ...(o.triple ? [[/"""/, 'string', '@tdq'], [/'''/, 'string', '@tsq']] : []),
+          ...(o.triple ? [
+            [/(?:[rR]?[fF]|[fF][rR]?)"""/, 'string', '@ftdq'], [/(?:[rR]?[fF]|[fF][rR]?)'''/, 'string', '@ftsq'],
+            [/(?:[rR]?[fF]|[fF][rR]?)"/, 'string', '@fdq'], [/(?:[rR]?[fF]|[fF][rR]?)'/, 'string', '@fsq'],
+            [/"""/, 'string', '@tdq'], [/'''/, 'string', '@tsq'],
+          ] : []),
           [/"/, 'string', '@dq'],
           ...(o.charLit ? [[/'(?:\\.|[^\\'])'/, 'string']] : [[/'/, 'string', '@sq']]),
           ...(o.backtick ? [[/`/, 'string', '@bt']] : []),
           [/0[xX][\da-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?/, 'number'],
           ...(o.annotation ? [[/@[A-Za-z_][\w.]*/, 'annotation']] : []),
           ...(o.macros ? [[/[a-zA-Z_]\w*!/, 'function']] : []),
+          [/(\.)([a-zA-Z_$][\w$]*)(?=\s*\()/, ['delimiter', 'function.method']],
+          [/(\.)([a-zA-Z_$][\w$]*)/, ['delimiter', 'variable.property']],
           [/[a-zA-Z_$][\w$]*(?=\s*\()/, { cases: { '@decl': 'keyword.decl', '@modifier': 'keyword.modifier', '@control': 'keyword.control', '@constant': 'constant', '@types': 'type', '@default': 'function' } }],
+          [/[A-Z][A-Z0-9_]+\b/, { cases: { '@constant': 'constant', '@decl': 'keyword.decl', '@default': 'constant.upper' } }],
           [/[A-Z][\w$]*/, { cases: { '@constant': 'constant', '@decl': 'keyword.decl', '@default': 'type' } }],
           [/[a-zA-Z_$][\w$]*/, { cases: { '@decl': 'keyword.decl', '@modifier': 'keyword.modifier', '@control': 'keyword.control', '@constant': 'constant', '@types': 'type', '@default': 'identifier' } }],
           [/[{}()[\]]/, 'delimiter.bracket'],
@@ -66,9 +110,20 @@
           [/[=+\-*/%<>!&|^~?]+/, 'operator'],
         ],
         comment: [[/[^/*]+/, 'comment'], [/\*\//, 'comment', '@pop'], [/[/*]/, 'comment']],
-        dq: [[/[^\\"]+/, 'string'], [/\\./, 'string.escape'], [/"/, 'string', '@pop'], [/$/, 'string', '@pop']],
-        sq: [[/[^\\']+/, 'string'], [/\\./, 'string.escape'], [/'/, 'string', '@pop'], [/$/, 'string', '@pop']],
-        bt: [[/[^\\`$]+/, 'string'], [/\\./, 'string.escape'], [/\$\{[^}]*\}/, 'string.escape'], [/\$/, 'string'], [/`/, 'string', '@pop']],
+        dq: quoted('"', ph),
+        sq: quoted("'", ph),
+        fdq: fstring('"'), fsq: fstring("'"), ftdq: fstring('"', true), ftsq: fstring("'", true),
+        fexpr: [
+          [/\}/, { token: 'string.placeholder', next: '@pop' }],
+          [/![rsa]/, 'string.placeholder.spec'],
+          [/:[^}]*(?=\})/, 'string.placeholder.spec'],
+          [/[A-Za-z_]\w*/, 'variable.placeholder'],
+          [/\d[\d._]*/, 'number'],
+          [/'[^']*'|"[^"]*"/, 'string'],
+          [/[^{}A-Za-z_\d'"!:]+/, 'delimiter'],
+          [/./, 'delimiter'],
+        ],
+        bt: [[/[^\\`$]+/, 'string'], [/\\./, 'string.escape'], [/\$\{[^}]*\}/, 'string.placeholder'], [/\$/, 'string'], [/`/, 'string', '@pop']],
         tdq: [[/[^\\"]+/, 'string'], [/\\./, 'string.escape'], [/"""/, 'string', '@pop'], [/"/, 'string']],
         tsq: [[/[^\\']+/, 'string'], [/\\./, 'string.escape'], [/'''/, 'string', '@pop'], [/'/, 'string']],
       },
@@ -86,7 +141,7 @@
     javascript: keywordLanguage({ ...JS_WORDS, backtick: true, annotation: true }),
     typescript: keywordLanguage({ ...JS_WORDS, backtick: true, annotation: true }),
     python: keywordLanguage({
-      hash: true, triple: true, annotation: true,
+      hash: true, triple: true, annotation: true, ph: 'python',
       decl: ['def', 'class', 'lambda', 'import', 'from', 'as', 'global', 'nonlocal'],
       modifier: ['async', 'await', 'with', 'pass', 'del', 'assert', 'and', 'or', 'not', 'in', 'is'],
       control: ['if', 'elif', 'else', 'for', 'while', 'break', 'continue', 'return', 'try', 'except', 'finally', 'raise', 'yield', 'match', 'case'],
@@ -94,7 +149,7 @@
       types: ['int', 'str', 'float', 'bool', 'list', 'dict', 'set', 'tuple', 'bytes', 'object'],
     }),
     java: keywordLanguage({
-      annotation: true,
+      annotation: true, ph: 'printf',
       decl: ['class', 'interface', 'enum', 'record', 'package', 'import', 'extends', 'implements', 'new', 'var'],
       modifier: ['public', 'private', 'protected', 'static', 'final', 'abstract', 'synchronized', 'volatile', 'transient', 'native', 'default', 'throws', 'instanceof'],
       control: ['if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'return', 'throw', 'try', 'catch', 'finally'],
@@ -102,7 +157,7 @@
       types: ['int', 'long', 'double', 'float', 'boolean', 'char', 'byte', 'short', 'void'],
     }),
     cpp: keywordLanguage({
-      cpp: true,
+      cpp: true, ph: 'printf',
       decl: ['class', 'struct', 'enum', 'union', 'namespace', 'template', 'typename', 'using', 'typedef', 'new', 'delete', 'operator'],
       modifier: ['static', 'const', 'constexpr', 'virtual', 'override', 'final', 'public', 'private', 'protected', 'inline', 'extern', 'volatile', 'mutable', 'explicit', 'friend', 'auto'],
       control: ['if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'return', 'throw', 'try', 'catch', 'goto'],
@@ -110,7 +165,7 @@
       types: ['int', 'long', 'double', 'float', 'bool', 'char', 'short', 'void', 'unsigned', 'signed', 'size_t'],
     }),
     rust: keywordLanguage({
-      macros: true, charLit: true,
+      macros: true, charLit: true, ph: 'brace',
       decl: ['fn', 'struct', 'enum', 'impl', 'trait', 'mod', 'use', 'let', 'type', 'const', 'crate', 'where', 'as'],
       modifier: ['pub', 'mut', 'static', 'async', 'await', 'unsafe', 'move', 'ref', 'dyn', 'extern'],
       control: ['if', 'else', 'for', 'while', 'loop', 'match', 'break', 'continue', 'return', 'in'],
@@ -187,6 +242,9 @@
       { token: 'annotation', foreground: C.modifier },
       { token: 'string', foreground: C.string },
       { token: 'string.escape', foreground: 'D7BA7D' },
+      { token: 'string.placeholder', foreground: C.placeholder, fontStyle: 'bold' },
+      { token: 'string.placeholder.spec', foreground: C.placeholder, fontStyle: 'italic' },
+      { token: 'variable.placeholder', foreground: C.placeholder },
       { token: 'number', foreground: C.number },
       { token: 'comment', foreground: C.comment, fontStyle: 'italic' },
       { token: 'operator', foreground: C.punct },
@@ -207,6 +265,58 @@
       { token: 'string.key.json', foreground: C.func },
       { token: 'string.value.json', foreground: C.string },
       { token: 'keyword.json', foreground: C.constant },
+      // a richer palette: member access, constants, markup, SQL, config files
+      { token: 'variable.property', foreground: '9CDCFE' },
+      { token: 'function.method', foreground: 'B5C8FF' },
+      { token: 'constant.upper', foreground: 'FFB86C' },
+      { token: 'variable', foreground: 'F2F2F2' },
+      { token: 'variable.predefined', foreground: 'FF9E64' },
+      { token: 'variable.parameter', foreground: C.param, fontStyle: 'italic' },
+      { token: 'variable.language', foreground: 'FF9E64', fontStyle: 'italic' },
+      { token: 'namespace', foreground: 'F0C674' },
+      { token: 'predefined', foreground: 'C3A6FF' },
+      { token: 'predefined.sql', foreground: 'C3A6FF' },
+      { token: 'operator.sql', foreground: 'F2A66B' },
+      { token: 'operator.scss', foreground: 'F2A66B' },
+      { token: 'keyword.sql', foreground: C.control, fontStyle: 'bold' },
+      { token: 'keyword.flow', foreground: C.control },
+      { token: 'keyword.json', foreground: C.constant },
+      { token: 'number.hex', foreground: 'FFB86C' },
+      { token: 'number.float', foreground: C.number },
+      { token: 'number.octal', foreground: 'FFB86C' },
+      { token: 'number.binary', foreground: 'FFB86C' },
+      { token: 'string.sql', foreground: C.string },
+      { token: 'string.html', foreground: C.string },
+      { token: 'string.yaml', foreground: C.string },
+      { token: 'string.link', foreground: '7AA2F7', fontStyle: 'underline' },
+      { token: 'string.target', foreground: 'F0C674' },
+      { token: 'type.yaml', foreground: 'F0777F' },
+      { token: 'tag.yaml', foreground: 'C3A6FF' },
+      { token: 'meta.tag', foreground: 'F0777F' },
+      { token: 'tag.id.pug', foreground: 'F0C674' },
+      { token: 'tag.class.pug', foreground: 'E5C07B' },
+      { token: 'attribute.name.html', foreground: 'E5C07B' },
+      { token: 'attribute.value.html', foreground: C.string },
+      { token: 'delimiter.html', foreground: '8A8A8A' },
+      { token: 'delimiter.xml', foreground: '8A8A8A' },
+      { token: 'tag.xml', foreground: 'F0777F' },
+      { token: 'metatag.xml', foreground: C.decl },
+      { token: 'metatag.html', foreground: C.decl },
+      { token: 'comment.doc', foreground: '7C8F6E', fontStyle: 'italic' },
+      { token: 'comment.block', foreground: C.comment, fontStyle: 'italic' },
+      { token: 'strong', foreground: 'F2A66B', fontStyle: 'bold' },
+      { token: 'emphasis', foreground: 'E5C07B', fontStyle: 'italic' },
+      { token: 'keyword.md', foreground: 'F0777F', fontStyle: 'bold' },
+      { token: 'variable.source', foreground: '9ECE8A' },
+      { token: 'variable.name', foreground: 'F2F2F2' },
+      { token: 'key', foreground: C.func },
+      { token: 'attribute.name.css', foreground: '9CDCFE' },
+      { token: 'attribute.value.hex.css', foreground: 'FFB86C' },
+      { token: 'attribute.value.number.css', foreground: C.number },
+      { token: 'tag.id.css', foreground: 'F0C674' },
+      { token: 'tag.class.css', foreground: 'E5C07B' },
+      { token: 'annotation', foreground: 'FF9E64' },
+      { token: 'type.identifier', foreground: C.type },
     ];
     const symbol = (n, c) => ({ [`symbolIcon.${n}Foreground`]: '#' + c });
     monaco.editor.defineTheme('excalibur', {
@@ -232,7 +342,21 @@
         'editorBracketHighlight.foreground1': '#B79CFF',
         'editorBracketHighlight.foreground2': '#7AA2F7',
         'editorBracketHighlight.foreground3': '#E5C07B',
+        'editorBracketHighlight.foreground4': '#E58AAE',
+        'editorBracketHighlight.foreground5': '#9ECE8A',
+        'editorBracketHighlight.foreground6': '#6FCFCF',
         'editorGutter.background': '#292929',
+        'editorError.foreground': '#F0777F',
+        'editorWarning.foreground': '#E5C07B',
+        'editorInfo.foreground': '#7AA2F7',
+        'editorHint.foreground': '#8A8A8A',
+        'editorOverviewRuler.errorForeground': '#F0777Faa',
+        'editorOverviewRuler.warningForeground': '#E5C07Baa',
+        'editorOverviewRuler.infoForeground': '#7AA2F7aa',
+        'editorMarkerNavigation.background': '#2d2d2d',
+        'editorMarkerNavigationError.background': '#4a2a2e',
+        'editorMarkerNavigationWarning.background': '#4a4128',
+        'editorMarkerNavigationInfo.background': '#27364f',
         'editorWidget.background': '#282828',
         'editorWidget.border': '#454545',
         'editorWidget.foreground': '#ACACAC',
@@ -274,23 +398,48 @@
 
     /* ---- TypeScript/JS service ---- */
     const ts = monaco.languages.typescript;
+    const NODE_GLOBALS = 'declare var require: any; declare var module: any; declare var exports: any; declare var process: any; declare var global: any; declare var Buffer: any; declare var __dirname: string; declare var __filename: string;';
     [ts.javascriptDefaults, ts.typescriptDefaults].forEach((d) => {
-      d.setCompilerOptions({ target: ts.ScriptTarget.ES2020, allowNonTsExtensions: true, allowJs: true, checkJs: false, lib: ['es2020', 'dom', 'dom.iterable'] });
-      d.setDiagnosticsOptions({ noSemanticValidation: true, noSyntaxValidation: false });
+      d.setCompilerOptions({
+        target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.NodeJs,
+        allowNonTsExtensions: true, jsx: ts.JsxEmit.Preserve, allowJs: true, checkJs: true, noEmit: true, esModuleInterop: true, allowSyntheticDefaultImports: true,
+        lib: ['es2020', 'dom', 'dom.iterable'],
+      });
+      // syntax + semantic errors (undefined names, wrong argument counts / types, ...) like VS Code;
+      // module resolution is skipped because there is no node_modules in the editor's virtual file system
+      d.setDiagnosticsOptions({ noSemanticValidation: false, noSyntaxValidation: false, diagnosticCodesToIgnore: [2307, 2792, 7016, 2580, 2591, 1259, 80001, 80006] });
+      d.addExtraLib(NODE_GLOBALS, 'ts:excalibur-node-globals.d.ts');
       d.setEagerModelSync(true);
     });
+    monaco.languages.json.jsonDefaults.setDiagnosticsOptions({ validate: true, allowComments: false, trailingCommas: 'error', enableSchemaRequest: false });
 
     /* ---- custom tokenizers (applied after Monaco's lazy language modules load) ---- */
+    // plain text has no built-in pairs: give it the usual ones so typing ( { [ \" ' ` closes them everywhere
+    monaco.languages.setLanguageConfiguration('plaintext', {
+      brackets: [['(', ')'], ['[', ']'], ['{', '}']],
+      autoClosingPairs: [{ open: '(', close: ')' }, { open: '[', close: ']' }, { open: '{', close: '}' }, { open: '"', close: '"', notIn: ['string'] }, { open: "'", close: "'", notIn: ['string'] }, { open: '`', close: '`' }],
+      surroundingPairs: [{ open: '(', close: ')' }, { open: '[', close: ']' }, { open: '{', close: '}' }, { open: '"', close: '"' }, { open: "'", close: "'" }, { open: '`', close: '`' }],
+    });
+
     async function installTokenizers() {
-      for (const id of Object.keys(TOKENIZERS)) {
+      // Monaco loads each language's own tokenizer lazily and would overwrite ours if it finished afterwards,
+      // so wait for the real loader to complete first (however slow the disk or webview is), then apply ours.
+      await Promise.all(Object.keys(TOKENIZERS).map(async (id) => {
         const tmp = monaco.editor.createModel('', id);
         const reg = monaco.languages.getLanguages().find((l) => l.id === id);
         try {
-          if (reg && reg.loader) await Promise.race([reg.loader(), new Promise((r) => setTimeout(r, 600))]);
+          if (reg && reg.loader) await Promise.race([reg.loader(), new Promise((r) => setTimeout(r, 15000))]);
         } catch (_) {}
-        monaco.languages.setMonarchTokensProvider(id, TOKENIZERS[id]);
+        const apply = () => {
+          try { monaco.languages.setMonarchTokensProvider(id, TOKENIZERS[id]); }
+          catch (err) { EX.tokenizerError = (EX.tokenizerError || '') + id + ': ' + err + '\n'; console.error('tokenizer', id, err); }
+        };
+        apply();
+        // Monaco's own lazy loader finishes a little after its promise resolves and would put its tokenizer back
+        [250, 1000, 2500, 6000].forEach((ms) => setTimeout(apply, ms));
         tmp.dispose();
-      }
+      }));
+      EX.tokenizersReady = true;
     }
 
     /* ---- completion providers for languages without a built-in service ---- */
@@ -322,6 +471,28 @@
       });
     }
 
+    /* ---- the other languages: keywords, starter snippets and names from the file itself ---- */
+    function installGenericProviders() {
+      const K = monaco.languages.CompletionItemKind;
+      const skip = new Set(['plaintext', 'html', 'css', 'javascript', 'typescript', 'json', ...Object.keys(SNIPPETS)]);
+      LANGS.filter((l) => !skip.has(l.id)).forEach((l) => {
+        const kws = ((EX.KEYWORDS && EX.KEYWORDS[l.id]) || '').split(/\s+/).filter(Boolean);
+        const snips = (EX.SNIPS && EX.SNIPS[l.id]) || [];
+        monaco.languages.registerCompletionItemProvider(l.id, {
+          provideCompletionItems(model, pos) {
+            const w = model.getWordUntilPosition(pos);
+            const range = { startLineNumber: pos.lineNumber, endLineNumber: pos.lineNumber, startColumn: w.startColumn, endColumn: w.endColumn };
+            const seen = new Set();
+            const out = [];
+            snips.forEach(([label, text, doc]) => { seen.add(label); out.push({ label, kind: K.Snippet, range, insertText: text, insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'snippet', documentation: doc, sortText: '0' + label }); });
+            kws.forEach((k) => { if (!seen.has(k)) { seen.add(k); out.push({ label: k, kind: K.Keyword, range, insertText: k, sortText: '1' + k }); } });
+            (model.getValue().match(/[A-Za-z_$][\w$]{2,}/g) || []).forEach((t) => { if (t !== w.word && !seen.has(t)) { seen.add(t); out.push({ label: t, kind: K.Variable, range, insertText: t, sortText: '3' + t, detail: 'in file' }); } });
+            return { suggestions: out };
+          },
+        });
+      });
+    }
+
     /* ---- per-language intellisense behaviour ---- */
     function applyLanguage(id) {
       const plain = id === 'plaintext';
@@ -336,11 +507,15 @@
         hover: { enabled: !plain },
         occurrencesHighlight: plain ? 'off' : 'singleFile',
         matchBrackets: plain ? 'never' : 'always',
-        autoClosingBrackets: plain ? 'never' : 'languageDefined',
-        autoClosingQuotes: plain ? 'never' : 'languageDefined',
+        autoClosingBrackets: 'always',
+        autoClosingQuotes: 'always',
+        autoSurround: 'languageDefined',
+        autoClosingOvertype: 'always',
+        autoClosingDelete: 'always',
         folding: !plain,
       });
       paintLangButton(id);
+      if (active) queueLint(active, 0);
     }
 
     /* ------------------------------------------------------------ editor */
@@ -376,10 +551,15 @@
     const tabsEl = $('#tabs');
     const containerEl = $('#container');
     const welcome = $('#welcome');
+    // "page" tabs (extension details, ...) share the tab bar with files but show a built page instead of the editor
+    const pageView = el('div', '', '');
+    pageView.id = 'pageView';
+    $('#editorWrap').appendChild(pageView);
 
     function updateEmpty() {
       const none = tabs.length === 0;
       containerEl.classList.toggle('empty', none);
+      if (none) pageView.classList.remove('show');
       welcome.classList.toggle('show', none);
       $('#langDock').style.display = none ? 'none' : '';
       if (none) paintLangButton('plaintext');
@@ -394,19 +574,22 @@
         tabsEl.appendChild(t.el);
       }
       t.el.querySelector('.tab-name').textContent = t.name;
+      if (t.page && t.page.icon && !t.el.querySelector('.tab-ic')) t.el.insertAdjacentHTML('afterbegin', '<span class="tab-ic">' + t.page.icon + '</span>');
+      t.el.classList.toggle('page', !!t.page);
       t.el.title = t.path || t.name;
       t.el.classList.toggle('dirty', t.dirty);
     }
 
-    function makeTab({ path, content, name, language }) {
-      const uri = path ? monaco.Uri.file(path) : monaco.Uri.parse('untitled:///' + (++seq) + '/' + name);
+    function makeTab({ path, content, name, language, page }) {
+      const uri = path ? monaco.Uri.file(path) : monaco.Uri.parse((page ? 'excalibur-page:///' : 'untitled:///') + (++seq) + '/' + encodeURIComponent(name));
       const stale = monaco.editor.getModel(uri);
       if (stale) stale.dispose();
       const model = monaco.editor.createModel(content, language, uri);
-      const t = { path: path || null, name, model, dirty: false, saved: model.getAlternativeVersionId(), view: null, el: null };
+      const t = { path: path || null, page: page || null, name, model, dirty: false, saved: model.getAlternativeVersionId(), view: null, el: null };
       model.onDidChangeContent(() => {
         const d = model.getAlternativeVersionId() !== t.saved;
         if (d !== t.dirty) { t.dirty = d; renderTab(t); }
+        queueLint(t);
       });
       tabs.push(t);
       renderTab(t);
@@ -423,10 +606,31 @@
       applyLanguage(t.model.getLanguageId());
       t.el.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
       updateEmpty();
+      showPage(t);
       if (!instant) { containerEl.classList.remove('swap'); void containerEl.offsetWidth; containerEl.classList.add('swap'); }
       if (t.path) EX.explorer && EX.explorer.select && EX.explorer.select(t.path);
       EX.git && EX.git.gutter();
-      editor.focus();
+      countProblems();
+      if (!t.page) editor.focus();
+    }
+    function showPage(t) {
+      const isPage = !!(t && t.page);
+      if (isPage) {
+        pageView.replaceChildren();
+        t.page.render(pageView, t);
+        pageView.classList.remove('enter'); void pageView.offsetWidth; pageView.classList.add('enter');
+        $('#langDock').style.display = 'none';
+        const rb = document.getElementById('runBtn'); if (rb) rb.dataset.show = 'false';
+      } else if (t) $('#langDock').style.display = '';
+      pageView.classList.toggle('show', isPage);
+    }
+    function refreshPages() { if (active && active.page) { const y = pageView.scrollTop; pageView.replaceChildren(); active.page.render(pageView, active); pageView.scrollTop = y; } }
+    function openPage(spec) {
+      const ex = tabs.find((t) => t.page && t.page.id === spec.id);
+      if (ex) { ex.page = spec; activate(ex); return ex; }
+      const t = makeTab({ path: null, content: '', name: spec.title, language: 'plaintext', page: spec });
+      activate(t);
+      return t;
     }
 
     async function closeTab(t, force) {
@@ -453,7 +657,7 @@
     }
 
     function newUntitled() {
-      const n = tabs.filter((t) => !t.path).length + 1;
+      const n = tabs.filter((t) => !t.path && !t.page).length + 1;
       const t = makeTab({ path: null, content: '', name: n === 1 ? 'Untitled' : 'Untitled ' + n, language: 'plaintext' });
       activate(t);
       return t;
@@ -466,6 +670,7 @@
         const content = await EX.fs.readFile(path);
         const t = makeTab({ path, content, name: P.basename(path), language: langForPath(path) });
         activate(t);
+        if (!EX.root) EX.recent.push(path, 'file'); // inside a project the project itself is the recent entry
       } catch (err) { EX.toast(String(err), 'error'); }
     }
 
@@ -500,7 +705,7 @@
         let path = forceDialog ? null : t.path;
         if (!path) {
           // the suggested file name takes its extension from the language picked for this tab
-          const ext = DEFAULT_EXT[t.model.getLanguageId()] || 'txt';
+          const ext = t.ext || DEFAULT_EXT[t.model.getLanguageId()] || 'txt';
           const base = /\.[^\\/]+$/.test(t.name) ? t.name : t.name + '.' + ext;
           path = await EX.dialog.saveAs(EX.root ? P.join(EX.root, base) : base);
           if (!path) return false;
@@ -509,6 +714,7 @@
         const isNew = path !== t.path;
         const wasLoose = !EX.root;
         if (isNew) rebind(t, path);
+        if (isNew && wasLoose) EX.recent.push(path, 'file');
         t.saved = t.model.getAlternativeVersionId();
         t.dirty = false;
         renderTab(t);
@@ -552,6 +758,7 @@
         const picked = await window.__TAURI__.dialog.open({ multiple: false, directory: false });
         if (!picked) return;
         await openFile(picked);
+        EX.recent.push(picked, 'file');
         EX.explorer.addLoose(picked);
       } catch (err) { EX.toast(String(err), 'error'); }
     }
@@ -574,6 +781,7 @@
     EX.tabs = {
       openFile, newUntitled, save, closeAll, guardDirty,
       active: () => active,
+      openPage, refreshPages,
       hasDirty: () => tabs.some((t) => t.dirty),
       reloadFromDisk: (path) => { const t = tabs.find((x) => x.path === path); return t ? reloadTab(t) : null; },
       reloadClean: () => Promise.all(tabs.map(reloadTab)),
@@ -591,11 +799,174 @@
       },
     };
 
+
+    /* ------------------------------------------------------------ problems (error / warning underlines) */
+    // JavaScript, TypeScript, JSON and CSS are checked by Monaco's own language services. Everything else is checked
+    // by the real toolchain in the Rust backend (python / clang / javac / rustc) against a scratch copy of the buffer,
+    // so nothing has to be saved first. Results arrive as markers, which Monaco draws as squiggles, hovers and ruler marks.
+    // languages checked inside the editor itself (Monaco workers / the HTML checker); everything else goes to the Rust checkers
+    const IN_EDITOR = new Set(['plaintext', 'html', 'css', 'scss', 'less', 'javascript', 'typescript', 'json', 'markdown', 'yaml', 'xml', 'ini', 'restructuredtext', 'handlebars', 'liquid', 'twig', 'pug', 'razor']);
+    const BACKEND_LINT = new Proxy({ python: 'Python', java: 'Java', cpp: 'C / C++', rust: 'Rust' }, {
+      get: (t, id) => (typeof id !== 'string' ? undefined : t[id] || (IN_EDITOR.has(id) ? undefined : (LANGS.find((l) => l.id === id) || {}).label)),
+    });
+    EX.fixStore = new WeakMap();
+    const lintState = new WeakMap();
+    const warnedMissing = new Set();
+    const SEVERITY = { error: monaco.MarkerSeverity.Error, warning: monaco.MarkerSeverity.Warning, info: monaco.MarkerSeverity.Info, hint: monaco.MarkerSeverity.Hint };
+
+    function toMarker(model, d) {
+      const lines = model.getLineCount();
+      const line = Math.min(Math.max(d.line || 1, 1), lines);
+      const max = model.getLineMaxColumn(line);
+      let col = Math.min(Math.max(d.col || 1, 1), max);
+      let endLine = d.endLine ? Math.min(d.endLine, lines) : line;
+      let endCol;
+      if (d.endCol && (endLine > line || d.endCol > col)) endCol = Math.min(d.endCol, model.getLineMaxColumn(endLine));
+      else {
+        // no end given: underline the word under the start (or one character)
+        const w = model.getWordAtPosition({ lineNumber: line, column: col });
+        endLine = line;
+        endCol = w && w.startColumn <= col ? w.endColumn : Math.min(col + 1, max);
+      }
+      if (endLine === line && endCol <= col) { if (col > 1) col -= 1; else endCol = Math.min(col + 1, max); }
+      return {
+        severity: SEVERITY[d.severity] || SEVERITY.error, message: d.message, source: d.source || undefined, code: d.code || undefined,
+        startLineNumber: line, startColumn: col, endLineNumber: endLine, endColumn: endCol,
+        tags: d.unnecessary ? [monaco.MarkerTag.Unnecessary] : undefined,
+      };
+    }
+
+    // HTML has no language-service diagnostics in Monaco, so unmatched / unclosed tags are found here.
+    function htmlDiagnostics(model) {
+      const text = model.getValue();
+      const VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
+      const OPTIONAL = new Set('html head body p li dt dd tr td th thead tbody tfoot colgroup option optgroup rt rp'.split(' '));
+      const re = /<!--[\s\S]*?-->|<(script|style)\b(?:"[^"]*"|'[^']*'|[^>"'])*>[\s\S]*?<\/\1\s*>|<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+      const out = [];
+      const stack = [];
+      const at = (index, len, severity, message) => {
+        const a = model.getPositionAt(index), b = model.getPositionAt(index + len);
+        out.push({ severity, message, source: 'html', startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column });
+      };
+      let m;
+      while ((m = re.exec(text))) {
+        if (!m[3]) continue; // comment, or a whole <script>/<style> block
+        const name = m[3].toLowerCase();
+        const nameAt = m.index + (m[2] ? 2 : 1);
+        if (!m[2]) {
+          if (VOID.has(name) || /\/\s*$/.test(m[4])) continue;
+          stack.push({ name, at: nameAt, len: name.length });
+        } else {
+          let i = stack.length - 1;
+          while (i >= 0 && stack[i].name !== name) i--;
+          if (i < 0) { at(nameAt, name.length, 'error', `Unexpected closing tag </${name}> — there is no matching <${name}>`); continue; }
+          for (let j = stack.length - 1; j > i; j--) if (!OPTIONAL.has(stack[j].name)) at(stack[j].at, stack[j].len, 'error', `<${stack[j].name}> is never closed`);
+          stack.length = i;
+        }
+      }
+      stack.forEach((s) => { if (!OPTIONAL.has(s.name)) at(s.at, s.len, 'error', `<${s.name}> is never closed`); });
+      return out.map((o) => ({ ...o, severity: SEVERITY[o.severity] }));
+    }
+
+    function queueLint(t, delay = 450) {
+      if (!t) return;
+      const st = lintState.get(t) || {};
+      lintState.set(t, st);
+      clearTimeout(st.timer);
+      st.timer = setTimeout(() => lintTab(t), delay);
+    }
+
+    async function lintTab(t) {
+      const st = lintState.get(t) || {};
+      lintState.set(t, st);
+      const model = t.model;
+      if (model.isDisposed()) return;
+      const lang = model.getLanguageId();
+      if (lang === 'html') { monaco.editor.setModelMarkers(model, 'excalibur', htmlDiagnostics(model)); return; }
+      if (!BACKEND_LINT[lang] || !window.__TAURI__) { monaco.editor.setModelMarkers(model, 'excalibur', []); return; }
+      if (st.running) { st.again = true; return; }
+      st.running = true;
+      const version = model.getVersionId();
+      try {
+        const dir = t.path ? P.dirname(t.path) : EX.root || null;
+        const r = await EX.invoke('lint_run', { lang, name: t.name, text: model.getValue(), dir });
+        if (model.isDisposed()) return;
+        if (model.getVersionId() === version && model.getLanguageId() === lang) {
+          // fixes suggested by the toolchain itself (clang fix-its, rustc suggestions) ride along per marker
+          const fixes = new Map();
+          const marks = r.diags.map((d) => {
+            const m = toMarker(model, d);
+            if (d.fixes && d.fixes.length) fixes.set(m.startLineNumber + ':' + m.startColumn + ':' + m.message, d.fixes);
+            return m;
+          });
+          EX.fixStore.set(model, fixes);
+          monaco.editor.setModelMarkers(model, 'excalibur', marks);
+        }
+        if (r.unavailable && !warnedMissing.has(lang)) {
+          warnedMissing.add(lang);
+          const m = r.unavailable;
+          EX.toast('Install ' + m.name + ' to see ' + BACKEND_LINT[lang] + ' errors as you type' + (m.install[0] ? ' — ' + m.install[0] : ''));
+        }
+      } catch (_) {
+        /* checker unavailable: leave the editor quiet */
+      } finally {
+        st.running = false;
+        if (st.again) { st.again = false; queueLint(t, 0); }
+      }
+    }
+
+    // problem counters in the status bar; click (or F8) to jump to the next problem
+    const stProblems = document.getElementById('stProblems');
+    function countProblems() {
+      let e = 0, w = 0;
+      if (active && !active.model.isDisposed()) {
+        monaco.editor.getModelMarkers({ resource: active.model.uri }).forEach((m) => {
+          if (m.severity === monaco.MarkerSeverity.Error) e++;
+          else if (m.severity === monaco.MarkerSeverity.Warning) w++;
+        });
+      }
+      document.getElementById('stErr').textContent = e;
+      document.getElementById('stWarn').textContent = w;
+      stProblems.classList.toggle('has-err', e > 0);
+      stProblems.classList.toggle('has-warn', w > 0);
+    }
+    monaco.editor.onDidChangeMarkers(countProblems);
+    stProblems.addEventListener('click', () => { editor.focus(); editor.trigger('problems', 'editor.action.marker.next', null); });
+
     /* ------------------------------------------------------------ language dock */
     const dock = $('#langDock');
     const card = $('#polyglot');
     const btn = $('#toggleLang');
     const label = $('#langLabel');
+
+    // a search box that stays at the top of the card while the list scrolls
+    const search = el('div', 'lang-search', '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><input type="text" placeholder="Search languages" spellcheck="false" autocomplete="off" aria-label="Search languages" /><span class="n"></span>');
+    const searchInput = search.querySelector('input');
+    const searchCount = search.querySelector('.n');
+    const emptyNote = el('div', 'lang-empty', 'No language matches');
+    emptyNote.hidden = true;
+    card.appendChild(search);
+    card.appendChild(emptyNote);
+    function applyFilter() {
+      const q = searchInput.value.trim().toLowerCase().replace(/^\./, '');
+      let shown = 0;
+      card.querySelectorAll('.lang-item').forEach((b) => {
+        const l = b.dataset.id ? LANGS.find((x) => x.id === b.dataset.id) : null;
+        const hay = (l ? l.label + ' ' + l.id + ' ' + l.ext.join(' ') : b.textContent).toLowerCase();
+        const hit = !q || hay.includes(q);
+        b.hidden = !hit;
+        if (hit && b.dataset.id) shown++;
+      });
+      card.querySelectorAll('.lang-sep').forEach((n) => { const nx = [...card.querySelectorAll('.lang-item.fw')].some((b) => !b.hidden); n.hidden = !nx; });
+      emptyNote.hidden = shown > 0 || [...card.querySelectorAll('.lang-item.fw')].some((b) => !b.hidden);
+      searchCount.textContent = q ? String(shown) : String(LANGS.length);
+    }
+    searchInput.addEventListener('input', applyFilter);
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); const first = [...card.querySelectorAll('.lang-item')].find((b) => !b.hidden); if (first) first.click(); }
+      e.stopPropagation();
+      if (e.key === 'Escape') { closeCard(); editor.focus(); }
+    });
 
     LANGS.forEach((l, i) => {
       const b = el('button', 'lang-item', `<span class="dot"></span><span>${esc(l.label)}</span><svg class="tick" viewBox="0 0 12 12"><path d="M2 6.5 4.8 9 10 3.2"/></svg>`);
@@ -604,20 +975,94 @@
       b.dataset.id = l.id;
       b.setAttribute('role', 'option');
       b.addEventListener('click', () => {
-        if (active) { monaco.editor.setModelLanguage(active.model, l.id); applyLanguage(l.id); }
+        if (active) { active.framework = null; active.ext = null; monaco.editor.setModelLanguage(active.model, l.id); applyLanguage(l.id); }
         closeCard();
         editor.focus();
       });
       card.appendChild(b);
     });
 
+    /* ---- frameworks: installed packs that apply to this file (React -> .jsx / .tsx, Vue -> .vue, ...) ---- */
+    const FW_BY_EXT = { jsx: 'react', tsx: 'react', vue: 'vue', svelte: 'svelte', astro: 'astro' };
+    const packs = () => (EX.store ? EX.store.packs : []);
+    function frameworkOf(t) {
+      if (!t) return null;
+      const id = t.framework || FW_BY_EXT[P.ext(t.path || t.name || '')];
+      return packs().find((p) => p.id === id) || null;
+    }
+    // [language, extension]: the framework's own extension, else the language's normal one (Flask -> .py)
+    const fileFor = (pack, lang) => {
+      const own = pack.file && (pack.file[lang] || pack.file._);
+      if (own) return own;
+      const d = DEFAULT_EXT[lang];
+      return d && lang !== 'plaintext' && lang !== 'dockerfile' ? [lang, d] : null;
+    };
+    async function setFramework(pack) {
+      const t = active;
+      if (!t) return;
+      const cur = t.model.getLanguageId();
+      const target = fileFor(pack, cur);
+      t.framework = pack.id;
+      if (target) {
+        const [lang, ext] = target;
+        t.ext = ext;
+        if (t.path && P.ext(t.path) !== ext) {
+          const to = t.path.replace(/\.[^./\\]+$/, '') + '.' + ext;
+          try { await EX.fs.rename(t.path, to); EX.tabs.onRenamed(t.path, to); EX.explorer && EX.explorer.refresh(); }
+          catch (err) { EX.toast('Could not rename to .' + ext + ': ' + err, 'error'); }
+        } else if (!t.path) {
+          t.name = t.name.replace(/\.[^./\\]+$/, '');
+          renderTab(t);
+        }
+        const now = active.model;
+        if (now.getLanguageId() !== lang) monaco.editor.setModelLanguage(now, lang);
+        applyLanguage(now.getLanguageId());
+        EX.toast(pack.name + ' file: .' + ext);
+      } else {
+        paintLangButton(cur);
+        EX.toast(pack.name + ' IntelliSense active for this file');
+      }
+    }
+    function buildFrameworks() {
+      card.querySelectorAll('.lang-item.fw, .lang-sep').forEach((n) => n.remove());
+      if (!active) return;
+      const lang = active.model.getLanguageId();
+      const list = packs().filter((p) => EX.store.isOn(p.id) && p.langs.includes(lang));
+      const sep = el('div', 'lang-sep', 'FRAMEWORKS');
+      card.appendChild(sep);
+      if (!list.length) {
+        const hint = el('button', 'lang-item fw', '<span class="dot"></span><span>Get more in the Store</span>');
+        hint.addEventListener('click', () => { closeCard(); EX.sidebarOpen && EX.sidebarOpen(true); EX.sidebarView('store'); });
+        card.appendChild(hint);
+        return;
+      }
+      const cur = frameworkOf(active);
+      list.forEach((p) => {
+        const f = fileFor(p, lang);
+        const icon = p.mono ? `<span class="fwlogo" style="-webkit-mask-image:url('${EX.store.iconUrl(p)}');mask-image:url('${EX.store.iconUrl(p)}')"></span>` : `<img class="fwlogo" src="${EX.store.iconUrl(p)}" alt="" />`;
+        const b = el('button', 'lang-item fw', `${icon}<span>${esc(p.name)}</span>${f ? `<span class="ext">.${f[1]}</span>` : ''}`);
+        b.style.setProperty('--lc', p.color);
+        if (cur && cur.id === p.id) b.classList.add('sel');
+        b.addEventListener('click', () => { closeCard(); setFramework(p); editor.focus(); });
+        card.appendChild(b);
+      });
+    }
+
     function paintLangButton(id) {
       const l = langById(id);
-      if (label.textContent !== l.label) {
-        label.textContent = l.label;
+      const fw = frameworkOf(active);
+      const text = fw ? fw.name : l.label;
+      if (label.dataset.text !== text) {
+        label.dataset.text = text;
+        label.textContent = text;
         label.classList.remove('swap'); void label.offsetWidth; label.classList.add('swap');
       }
-      btn.style.setProperty('--lc', l.color);
+      // the extension files of this kind use, shown beside the name (Python .py, React .jsx, Kivy .py ...)
+      const fname = active ? (active.path || active.name || '') : '';
+      const fe = active && active.ext ? active.ext : (fname && P.ext(fname)) || (id === 'dockerfile' ? '' : DEFAULT_EXT[id]);
+      label.querySelector('.fwext') && label.querySelector('.fwext').remove();
+      if (fe && id !== 'plaintext') { const s = document.createElement('span'); s.className = 'fwext'; s.textContent = '.' + fe; label.appendChild(s); }
+      btn.style.setProperty('--lc', fw ? fw.color : l.color);
       const rb = document.getElementById('runBtn');
       if (rb) {
         const can = !!RUNNABLE[id];
@@ -629,9 +1074,27 @@
           rb.title = 'Run ' + l.label + ' (F5)';
         }
       }
-      card.querySelectorAll('.lang-item').forEach((b) => b.classList.toggle('sel', b.dataset.id === id));
+      card.querySelectorAll('.lang-item:not(.fw)').forEach((b) => b.classList.toggle('sel', b.dataset.id === id));
+      document.dispatchEvent(new CustomEvent('ex-lang'));
     }
-    const openCard = () => { card.classList.add('open'); btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); };
+    // what the Assistant needs to know about the file being edited
+    EX.langLabel = (id) => (langById(id) || {}).label || '';
+    EX.editorContext = () => {
+      const t = active;
+      if (!t || t.page || !t.model || t.model.isDisposed()) return { lang: '', framework: '', file: '', code: '', selection: '' };
+      const fw = frameworkOf(t);
+      const sel = editor.getSelection();
+      return { model: t.model, lang: t.model.getLanguageId(), framework: fw ? fw.id : '', file: t.name || (t.path ? P.basename(t.path) : ''), code: t.model.getValue(), selection: sel && !sel.isEmpty() ? t.model.getValueInRange(sel) : '' };
+    };
+    // the list grows upwards from the button: cap it to the space actually available so the search bar is never clipped
+    function fitCard() {
+      const wrap = document.getElementById('editorWrap');
+      if (!wrap) return;
+      const room = btn.getBoundingClientRect().top - wrap.getBoundingClientRect().top - 24;
+      card.style.maxHeight = Math.max(150, Math.min(420, room)) + 'px';
+    }
+    window.addEventListener('resize', () => { if (card.classList.contains('open')) fitCard(); });
+    const openCard = () => { fitCard(); searchInput.value = ''; buildFrameworks(); applyFilter(); card.classList.add('open'); setTimeout(() => searchInput.focus({ preventScroll: true }), 160); btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); };
     function closeCard() { card.classList.remove('open'); btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', () => (card.classList.contains('open') ? closeCard() : openCard()));
     // dismiss when the user clicks / scrolls / types anywhere else, or the window loses focus
@@ -702,6 +1165,7 @@
     /* ---- native menu ---- */
     EX.onMenu(async (id) => {
       switch (id) {
+        case 'check-updates': return EX.checkUpdates(true);
         case 'new-file': return newUntitled();
         case 'open-file': return openFilePicker();
         case 'open-folder': return EX.pickFolder();
@@ -746,7 +1210,21 @@
 
     /* ------------------------------------------------------------ start */
     document.fonts.load('12px JetBrains-Regular').catch(() => {}).finally(() => monaco.editor.remeasureFonts());
+    // languages whose Monarch grammar ships with the app but that Monaco's registry does not list
+    EX.safe(() => {
+      const known = new Set(monaco.languages.getLanguages().map((l) => l.id));
+      LANGS.filter((l) => !known.has(l.id) && l.id !== 'plaintext').forEach((l) => {
+        monaco.languages.register({ id: l.id, extensions: (l.ext || []).map((e) => '.' + e) });
+        require(['vs/basic-languages/' + l.id + '/' + l.id], (mod) => {
+          EX.safe(() => {
+            if (mod.language) monaco.languages.setMonarchTokensProvider(l.id, mod.language);
+            if (mod.conf) monaco.languages.setLanguageConfiguration(l.id, mod.conf);
+          }, null, 'load ' + l.id);
+        }, () => {});
+      });
+    }, null, 'register languages');
     installProviders();
+    installGenericProviders();
     installTokenizers();
     updateEmpty();
     const q = new URLSearchParams(location.search);

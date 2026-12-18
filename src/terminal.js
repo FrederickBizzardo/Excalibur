@@ -15,6 +15,7 @@
   let term = null;
   let ptyId = null;
   let spawnedAt = 0;
+  const outListeners = [];
   let onReady;
   const ready = new Promise((r) => { onReady = r; });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,9 +50,11 @@
       const age = Date.now() - spawnedAt;
       if (age < 2000) await sleep(2000 - age);
       else { await invoke('pty_write', { id: ptyId, data: '\x03' }); await sleep(160); }
+      EX.crash && EX.crash.clear();
       await invoke('pty_write', { id: ptyId, data: text + '\r' });
       setTimeout(() => term && term.focus(), 200);
     },
+    onOutput(fn) { outListeners.push(fn); },
     interrupt() {
       if (ptyId !== null) window.__TAURI__.core.invoke('pty_write', { id: ptyId, data: '\x03' });
     },
@@ -82,9 +85,16 @@
         const face = new FontFace('JetBrains-Regular', 'url(assets/fonts/JetBrainsMono-Regular.ttf)');
         document.fonts.add(await face.load());
       } catch (_) { /* falls back to monospace */ }
+      // Prompt themes (oh-my-posh, powerlevel10k, starship) draw their icons with Nerd Font glyphs. Bundle the symbols
+      // font so they render even when the user has no Nerd Font installed; installed ones are listed first.
+      try {
+        const sym = new FontFace('Symbols Nerd Font Mono', 'url(assets/fonts/SymbolsNerdFontMono-Regular.ttf)');
+        document.fonts.add(await sym.load());
+      } catch (_) {}
 
       term = new Terminal({
-        fontFamily: 'JetBrains-Regular, monospace',
+        fontFamily: "JetBrains-Regular, 'MesloLGS NF', 'MesloLGS Nerd Font', 'JetBrainsMono Nerd Font', 'JetBrainsMono NF', 'FiraCode Nerd Font', 'Hack Nerd Font', 'CaskaydiaCove Nerd Font', '0xProto Nerd Font Mono', 'Symbols Nerd Font Mono', monospace",
+        allowTransparency: false,
         fontSize: 12,
         cursorBlink: true,
         allowProposedApi: true,
@@ -105,14 +115,20 @@
       ptyId = id; spawnedAt = Date.now(); onReady();
 
       const unlisten = [
-        await listen('pty-data', (e) => { if (e.payload.id === id) term.write(e.payload.data); }),
+        await listen('pty-data', (e) => { if (e.payload.id === id) { term.write(e.payload.data); outListeners.forEach((f) => f(e.payload.data)); } }),
         await listen('pty-exit', (e) => {
           if (e.payload.id === id) term.write('\r\n\x1b[2m[process exited]\x1b[0m\r\n');
         }),
       ];
 
       term.onData((data) => invoke('pty_write', { id, data }));
-      term.onResize(({ cols, rows }) => invoke('pty_resize', { id, cols, rows }));
+      // The text reflows live while a panel slides (so the content animates with it), but the shell itself is only told
+      // the final size once things settle: telling it at every frame makes it redraw its prompt at each width.
+      let ptyTimer;
+      term.onResize(({ cols, rows }) => {
+        clearTimeout(ptyTimer);
+        ptyTimer = setTimeout(() => invoke('pty_resize', { id, cols, rows }), 200);
+      });
 
       let raf;
       new ResizeObserver(() => {

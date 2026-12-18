@@ -1,0 +1,182 @@
+[
+{
+"id": "react-1",
+"lang": "react",
+"kind": "lesson",
+"title": "React components and props",
+"order": 1,
+"level": 2,
+"tags": "react component props jsx function render react",
+"body": "```jsx\nfunction Greeting({ name }) {\n  return <h1>Hello, {name}!</h1>;\n}\n<Greeting name=\"Ada\" />\n```\nComponents are functions that return JSX. Names must start with a capital letter."
+},
+{
+"id": "react-2",
+"lang": "react",
+"kind": "lesson",
+"title": "React state with useState",
+"order": 2,
+"level": 2,
+"tags": "react useState state hook counter update rerender react",
+"body": "```jsx\nconst [count, setCount] = useState(0);\n<button onClick={() => setCount(c => c + 1)}>{count}</button>\n```\nNever change state directly (`count++`) — call the setter so React re-renders."
+},
+{
+"id": "react-3",
+"lang": "react",
+"kind": "lesson",
+"title": "React effects with useEffect",
+"order": 3,
+"level": 2,
+"tags": "react useEffect effect side fetch lifecycle dependency cleanup react",
+"body": "```jsx\nuseEffect(() => {\n  const id = setInterval(tick, 1000);\n  return () => clearInterval(id);   // cleanup\n}, []);                            // [] = run once\n```\nList every value the effect uses in the dependency array."
+},
+{
+"id": "react-4",
+"lang": "react",
+"kind": "lesson",
+"title": "Rendering lists in React",
+"order": 4,
+"level": 2,
+"tags": "react list map key render items react",
+"body": "```jsx\n{todos.map(t => <li key={t.id}>{t.text}</li>)}\n```\nEach item needs a stable, unique `key`."
+},
+{
+"id": "vue-1",
+"lang": "vue",
+"kind": "lesson",
+"title": "Vue single-file component",
+"order": 1,
+"level": 2,
+"tags": "vue component template script setup sfc vue",
+"body": "```vue\n<script setup>\nimport { ref } from 'vue'\nconst count = ref(0)\n</script>\n<template>\n  <button @click=\"count++\">{{ count }}</button>\n</template>\n```"
+},
+{
+"id": "vue-2",
+"lang": "vue",
+"kind": "lesson",
+"title": "Vue directives",
+"order": 2,
+"level": 2,
+"tags": "vue v-if v-for v-model v-bind directive vue",
+"body": "```vue\n<li v-for=\"t in todos\" :key=\"t.id\">{{ t.text }}</li>\n<p v-if=\"ok\">Yes</p>\n<input v-model=\"name\">\n```"
+},
+{
+"id": "svelte-1",
+"lang": "svelte",
+"kind": "lesson",
+"title": "Svelte basics",
+"order": 1,
+"level": 2,
+"tags": "svelte component reactive state rune bind svelte",
+"body": "```svelte\n<script>\n  let count = $state(0);\n</script>\n<button onclick={() => count++}>{count}</button>\n```"
+},
+{
+"id": "nextjs-1",
+"lang": "nextjs",
+"kind": "lesson",
+"title": "Next.js routing",
+"order": 1,
+"level": 2,
+"tags": "next route page layout app router file nextjs",
+"body": "Files in `app/` become routes: `app/about/page.tsx` → `/about`. `layout.tsx` wraps pages. Dynamic routes use `[id]` folders.\n\nComponents are **server components** by default; add `\"use client\"` at the top to use state or effects."
+},
+{
+"id": "nextjs-2",
+"lang": "nextjs",
+"kind": "lesson",
+"title": "Next.js data fetching",
+"order": 2,
+"level": 2,
+"tags": "next fetch server component async data api route handler nextjs",
+"body": "```tsx\nexport default async function Page() {\n  const res = await fetch('https://api.example.com/items');\n  const items = await res.json();\n  return <ul>{items.map(i => <li key={i.id}>{i.name}</li>)}</ul>;\n}\n```"
+},
+{
+"id": "express-1",
+"lang": "express",
+"kind": "lesson",
+"title": "Express server",
+"order": 1,
+"level": 2,
+"tags": "express node server route http api get post middleware listen express",
+"body": "```javascript\nimport express from 'express';\nconst app = express();\napp.use(express.json());\napp.get('/items/:id', (req, res) => res.json({ id: req.params.id }));\napp.post('/items', (req, res) => res.status(201).json(req.body));\napp.listen(3000);\n```"
+},
+{
+"id": "angular-1",
+"lang": "angular",
+"kind": "lesson",
+"title": "Angular components",
+"order": 1,
+"level": 2,
+"tags": "angular component injectable service signal template angular",
+"body": "```typescript\n@Component({ selector: 'app-hi', standalone: true, template: `<h1>{{ name() }}</h1>` })\nexport class HiComponent { name = signal('Ada'); }\n```"
+},
+{
+"id": "flask-1",
+"lang": "flask",
+"kind": "lesson",
+"title": "Flask app",
+"order": 1,
+"level": 2,
+"tags": "flask route app api web server request json flask",
+"body": "```python\nfrom flask import Flask, request, jsonify\napp = Flask(__name__)\n\n@app.get('/hello/<name>')\ndef hello(name):\n    return jsonify(message=f'Hello, {name}')\n\nif __name__ == '__main__':\n    app.run(debug=True)\n```"
+},
+{
+"id": "fastapi-1",
+"lang": "fastapi",
+"kind": "lesson",
+"title": "FastAPI endpoints",
+"order": 1,
+"level": 2,
+"tags": "fastapi route pydantic model api async validation fastapi",
+"body": "```python\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\napp = FastAPI()\n\nclass Item(BaseModel):\n    name: str\n    price: float\n\n@app.post('/items')\nasync def create(item: Item):\n    return item\n```\nRun with `uvicorn main:app --reload`; docs appear at `/docs`."
+},
+{
+"id": "django-1",
+"lang": "django",
+"kind": "lesson",
+"title": "Django model and view",
+"order": 1,
+"level": 2,
+"tags": "django model view url template orm django",
+"body": "```python\n# models.py\nclass Post(models.Model):\n    title = models.CharField(max_length=100)\n# views.py\ndef index(request):\n    return render(request, 'index.html', {'posts': Post.objects.all()})\n# urls.py\npath('', views.index)\n```"
+},
+{
+"id": "kivy-1",
+"lang": "kivy",
+"kind": "lesson",
+"title": "Kivy app",
+"order": 1,
+"level": 2,
+"tags": "kivy app widget layout button kv gui python kivy",
+"body": "```python\nfrom kivy.app import App\nfrom kivy.uix.button import Button\n\nclass MyApp(App):\n    def build(self):\n        return Button(text='Hello')\n\nMyApp().run()\n```"
+},
+{
+"id": "laravel-1",
+"lang": "laravel",
+"kind": "lesson",
+"title": "Laravel routes and controllers",
+"order": 1,
+"level": 2,
+"tags": "laravel route controller blade eloquent php artisan laravel",
+"body": "```php\nRoute::get('/posts/{id}', [PostController::class, 'show']);\n\nclass PostController extends Controller {\n    public function show($id) {\n        return view('post', ['post' => Post::findOrFail($id)]);\n    }\n}\n```\nCreate files with `php artisan make:controller PostController`."
+},
+{
+"id": "docker-1",
+"lang": "docker",
+"kind": "lesson",
+"title": "Dockerfile basics",
+"order": 1,
+"level": 2,
+"tags": "docker dockerfile container image from run copy expose cmd docker",
+"body": "```dockerfile\nFROM node:22-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nEXPOSE 3000\nCMD [\"node\", \"server.js\"]\n```\nBuild: `docker build -t app .` · Run: `docker run -p 3000:3000 app`."
+},
+{
+"id": "tauri-1",
+"lang": "tauri",
+"kind": "lesson",
+"title": "Tauri commands",
+"order": 1,
+"level": 2,
+"tags": "tauri command invoke rust frontend ipc tauri",
+"body": "```rust\n#[tauri::command]\nfn greet(name: String) -> String { format!(\"Hello, {name}\") }\n```\n```javascript\nconst msg = await window.__TAURI__.core.invoke('greet', { name: 'Ada' });\n```"
+}
+]

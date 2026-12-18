@@ -7,7 +7,45 @@
   EX.reduce = reduce;
 
   /* ---------------------------------------------------------------- Tauri API (read lazily) */
-  EX.invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+  // Every backend call goes through here: failures become readable messages (and a toast unless the caller handles it)
+  // instead of silent unhandled rejections.
+  EX.errText = (e) => {
+    if (e == null) return 'Unknown error';
+    if (typeof e === 'string') return e;
+    return e.message || (e.toString && e.toString() !== '[object Object]' ? e.toString() : JSON.stringify(e));
+  };
+  EX.invoke = async (cmd, args, opts) => {
+    try {
+      if (!window.__TAURI__) throw new Error('This feature needs the desktop app');
+      return await window.__TAURI__.core.invoke(cmd, args);
+    } catch (e) {
+      const err = new Error(EX.errText(e));
+      err.command = cmd;
+      err.toString = () => err.message; // callers print errors with String(err) / string concatenation
+      console.warn('[Excalibur] ' + cmd + ' failed:', err.message);
+      throw err; // callers decide; anything nobody catches is reported once by the global handler
+    }
+  };
+  // Run anything that must never take the editor down: logs, optionally toasts, and returns a fallback.
+  EX.safe = (fn, fallback, label) => {
+    try {
+      const r = fn();
+      return r && typeof r.then === 'function' ? r.catch((e) => { console.error('[Excalibur] ' + (label || 'task') + ':', e); return fallback; }) : r;
+    } catch (e) { console.error('[Excalibur] ' + (label || 'task') + ':', e); return fallback; }
+  };
+  let lastErr = '', lastAt = 0;
+  const report = (e, where) => {
+    const msg = EX.errText(e && e.reason !== undefined ? e.reason : e && e.error ? e.error : e);
+    console.error('[Excalibur] ' + where + ':', msg);
+    if (e && (e.handled || (e.reason && e.reason.handled))) return;
+    if (/ResizeObserver|Script error|Canceled|cancelled/i.test(msg)) return;
+    const now = Date.now();
+    if (msg === lastErr && now - lastAt < 4000) return;
+    lastErr = msg; lastAt = now;
+    try { EX.toast('Something went wrong: ' + msg.slice(0, 140), 'error'); } catch (_) {}
+  };
+  window.addEventListener('error', (e) => report(e, 'error'));
+  window.addEventListener('unhandledrejection', (e) => { report(e, 'unhandled rejection'); e.preventDefault(); });
   EX.fs = {
     readDir: (path) => EX.invoke('fs_read_dir', { path }),
     readFile: (path) => EX.invoke('fs_read_file', { path }),
@@ -151,6 +189,24 @@
       });
     });
   }
+
+  /* ---------------------------------------------------------------- recent projects / files (newest first, at most 4) */
+  EX.recent = {
+    max: 4,
+    read() {
+      try {
+        const l = JSON.parse(localStorage.getItem('ex.recent')) || [];
+        return l.map((x) => (typeof x === 'string' ? { path: x, kind: 'folder' } : x)).filter((x) => x && x.path).slice(0, 4);
+      } catch (_) { return []; }
+    },
+    push(path, kind) {
+      if (!path) return;
+      try {
+        const l = EX.recent.read().filter((x) => x.path !== path);
+        localStorage.setItem('ex.recent', JSON.stringify([{ path, kind: kind || 'folder' }, ...l].slice(0, 4)));
+      } catch (_) {}
+    },
+  };
 
   /* ---------------------------------------------------------------- toasts */
   EX.toast = function (msg, kind) {
@@ -340,6 +396,33 @@
     document.body.appendChild(pill);
     return () => { pill.classList.add('out'); setTimeout(() => pill.remove(), 300); };
   };
+
+  /* ---------------------------------------------------------------- updates (checks the project's GitHub releases) */
+  EX.checkUpdates = async function (manual) {
+    if (!window.__TAURI__) return;
+    try {
+      const r = await EX.invoke('update_check', {}, { quiet: true });
+      try { localStorage.setItem('ex.update.checked', String(Date.now())); } catch (_) {}
+      if (r.available) {
+        const skip = (() => { try { return localStorage.getItem('ex.update.skip'); } catch (_) { return null; } })();
+        if (!manual && skip === r.latest) return;
+        const choice = await EX.modal({
+          title: 'Excalibur ' + r.latest + ' is available',
+          text: 'You have ' + r.current + '.' + (r.notes ? ' ' + r.notes.replace(/[#*`]/g, '').slice(0, 280) : '') + ' Download the new version from the releases page, then replace the app.',
+          buttons: [{ label: 'Skip this version', value: 'skip' }, { label: 'Later', value: 'later' }, { label: 'Download', kind: 'primary', value: 'get' }],
+        });
+        if (choice === 'get') EX.invoke('open_url', { url: r.url }, { quiet: true });
+        else if (choice === 'skip') { try { localStorage.setItem('ex.update.skip', r.latest); } catch (_) {} }
+      } else if (manual) {
+        EX.toast(r.published ? 'Excalibur ' + r.current + ' is the latest version' : 'You are on ' + r.current + ' \u2014 no newer release has been published yet');
+      }
+    } catch (err) { if (manual) EX.toast(EX.errText(err), 'error'); }
+  };
+  // quietly look once a day
+  window.addEventListener('load', () => {
+    let last = 0; try { last = +localStorage.getItem('ex.update.checked') || 0; } catch (_) {}
+    if (window.__TAURI__ && Date.now() - last > 864e5) setTimeout(() => EX.checkUpdates(false), 6000);
+  });
 
   /* ---------------------------------------------------------------- native menu events */
   // The Rust side emits `menu-action` with the item id; pages register what each id does.

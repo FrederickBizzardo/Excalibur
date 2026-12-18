@@ -14,6 +14,7 @@
   /* ------------------------------------------------------------ icons */
   const CHEV = '<svg class="chev" viewBox="0 0 12 12"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
   const FOLDER = '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="#8a8a8a" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z"/></svg>';
+  // (extra languages register their badges in langs.js)
   // Languages get a coloured badge with their letters; media and other formats get a drawn glyph.
   const G_GREEN = '#9ECE8A', G_RED = '#F0777F', G_YEL = '#E5C07B', G_ORG = '#F59E7C', G_BLUE = '#7FB5E8', G_PUR = '#B79CFF', G_TEAL = '#6FCFCF', G_PINK = '#E58AAE', G_GREY = '#8a8a8a';
   const BADGES = {
@@ -21,13 +22,14 @@
     py: ['Py', G_PUR], pyw: ['Py', G_PUR], ipynb: ['Nb', G_ORG], java: ['Jv', G_ORG], jar: ['Jar', G_ORG, 5], kt: ['Kt', G_PUR], swift: ['Sw', G_ORG],
     c: ['C', G_BLUE], h: ['H', G_BLUE], cpp: ['C+', G_BLUE], cc: ['C+', G_BLUE], hpp: ['H+', G_BLUE], cs: ['C#', G_GREEN],
     rs: ['Rs', G_PINK], go: ['Go', G_TEAL], rb: ['Rb', G_RED], php: ['PHP', G_PUR, 5], lua: ['Lu', G_BLUE], dart: ['Da', G_TEAL], r: ['R', G_BLUE], scala: ['Sc', G_RED],
-    html: ['<>', G_RED], htm: ['<>', G_RED], xml: ['<>', G_ORG], vue: ['Vu', G_GREEN], svelte: ['Sv', G_ORG],
+    html: ['<>', G_RED], htm: ['<>', G_RED], xml: ['<>', G_ORG], vue: ['Vu', G_GREEN], svelte: ['Sv', G_ORG], astro: ['As', G_ORG],
     css: ['#', G_BLUE, 8], scss: ['Sc', G_PINK], sass: ['Sa', G_PINK], less: ['Ls', G_BLUE],
     json: ['{}', G_GREEN, 7.4], jsonc: ['{}', G_GREEN, 7.4], md: ['M↓', G_GREY, 6], mdx: ['M↓', G_GREY, 6],
     sh: ['>_', G_GREEN, 6], bash: ['>_', G_GREEN, 6], zsh: ['>_', G_GREEN, 6], fish: ['>_', G_GREEN, 6], ps1: ['>_', G_BLUE, 6], bat: ['>_', G_GREY, 6],
     sql: ['SQL', G_BLUE, 5], pdf: ['PDF', G_RED, 5], ttf: ['Aa', G_GREY, 7], otf: ['Aa', G_GREY, 7], woff: ['Aa', G_GREY, 7], woff2: ['Aa', G_GREY, 7],
     exe: ['01', G_GREY, 6.4], dll: ['01', G_GREY, 6.4], so: ['01', G_GREY, 6.4], dylib: ['01', G_GREY, 6.4], bin: ['01', G_GREY, 6.4], o: ['01', G_GREY, 6.4], dmg: ['01', G_GREY, 6.4], app: ['01', G_GREY, 6.4],
   };
+  Object.entries(EX.LANG_BADGES || {}).forEach(([ext, [t, c]]) => { if (!BADGES[ext]) BADGES[ext] = [t, c, t.length >= 4 ? 4.2 : t.length === 3 ? 5 : undefined].filter((x) => x !== undefined); });
   const ICON_BY_KIND = {
     image: ['<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="5.7" cy="6.5" r="1.1"/><path d="M2.4 12l3.6-3.6 2.4 2.4 2-2 3.2 3.2"/>', G_GREEN],
     video: ['<rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="M6.9 6.1v3.8l3.2-1.9z" fill="currentColor"/>', G_RED],
@@ -52,12 +54,43 @@
   kind('lock', 'lock pem key crt cer');
   const NAME_KIND = { '.gitignore': 'git', '.gitattributes': 'git', '.gitmodules': 'git', '.env': 'config', dockerfile: 'config', makefile: 'config', license: 'text', readme: 'text', 'package-lock.json': 'lock', 'cargo.lock': 'lock', 'bun.lockb': 'lock' };
 
+  // Official logos (Simple Icons) for languages, frameworks and well-known files, drawn in the brand colour.
+  const L = (f, c) => [f, c];
+  const LOGO_EXT = {
+    js: L('javascript', '#F7DF1E'), mjs: L('javascript', '#F7DF1E'), cjs: L('javascript', '#F7DF1E'), jsx: L('react', '#61DAFB'), ts: L('typescript', '#3C8CE8'), tsx: L('react', '#61DAFB'),
+    py: L('python', '#5B9BD5'), pyw: L('python', '#5B9BD5'), ipynb: L('jupyter', '#F37626'), java: L('openjdk', '#F89820'), jar: L('openjdk', '#F89820'), kt: L('kotlin', '#A97BFF'), kts: L('kotlin', '#A97BFF'),
+    swift: L('swift', '#F05138'), c: L('c', '#8AA9D6'), h: L('c', '#8AA9D6'), cpp: L('cplusplus', '#659AD2'), cc: L('cplusplus', '#659AD2'), hpp: L('cplusplus', '#659AD2'), cs: L('csharp', '#B57CD8'),
+    rs: L('rust', '#DEA584'), go: L('go', '#00ADD8'), rb: L('ruby', '#E5484D'), php: L('php', '#8892BF'), lua: L('lua', '#6C74D8'), dart: L('dart', '#40C4FF'), r: L('r', '#3E86D8'), scala: L('scala', '#E8504D'),
+    pl: L('perl', '#7A86D8'), pm: L('perl', '#7A86D8'), jl: L('julia', '#A56BC0'), ex: L('elixir', '#A279D4'), exs: L('elixir', '#A279D4'), erl: L('erlang', '#E0526A'), hs: L('haskell', '#A27DD4'), ml: L('ocaml', '#EE8A2A'),
+    zig: L('zig', '#F7A41D'), nim: L('nim', '#FFE953'), clj: L('clojure', '#5881D8'), coffee: L('coffeescript', '#C8A078'), fs: L('fsharp', '#4BA3D6'), fsx: L('fsharp', '#4BA3D6'), pas: L('delphi', '#EE3E52'),
+    html: L('html5', '#E96228'), htm: L('html5', '#E96228'), css: L('css3', '#4C9BE8'), scss: L('sass', '#E58AAE'), sass: L('sass', '#E58AAE'), less: L('less', '#5B8BD6'),
+    vue: L('vuedotjs', '#42B883'), svelte: L('svelte', '#FF5A2A'), astro: L('astro', '#FF5D01'),
+    json: L('json', '#E5C07B'), jsonc: L('json', '#E5C07B'), md: L('markdown', '#8FB0FF'), mdx: L('markdown', '#8FB0FF'), yml: L('yaml', '#F0777F'), yaml: L('yaml', '#F0777F'), toml: L('toml', '#C8A078'),
+    sh: L('gnubash', '#4EAA25'), bash: L('gnubash', '#4EAA25'), zsh: L('gnubash', '#4EAA25'), ps1: L('powershell', '#5391FE'),
+    sql: L('sqlite', '#6FB3E0'), sqlite: L('sqlite', '#6FB3E0'), db: L('sqlite', '#6FB3E0'), graphql: L('graphql', '#E10098'), gql: L('graphql', '#E10098'), tf: L('terraform', '#8C5CD8'), sol: L('solidity', '#B0B0B0'),
+    wasm: L('webassembly', '#7B6CF0'), tex: L('latex', '#3F9E5A'), prisma: L('prisma', '#6FB3E0'), m: L('apple', '#B5B5B5'),
+  };
+  const LOGO_NAME = {
+    'package.json': L('npm', '#E5484D'), 'package-lock.json': L('npm', '#E5484D'), 'pnpm-lock.yaml': L('pnpm', '#F9AD00'), 'yarn.lock': L('yarn', '#2C8EBB'), 'bun.lock': L('bun', '#F5E9D8'), 'bun.lockb': L('bun', '#F5E9D8'),
+    'cargo.toml': L('rust', '#DEA584'), 'cargo.lock': L('rust', '#DEA584'), dockerfile: L('docker', '#2496ED'), 'docker-compose.yml': L('docker', '#2496ED'), 'compose.yaml': L('docker', '#2496ED'), '.dockerignore': L('docker', '#2496ED'),
+    '.gitignore': L('git', '#F05133'), '.gitattributes': L('git', '#F05133'), '.gitmodules': L('git', '#F05133'), makefile: L('cmake', '#7A9CC6'), 'cmakelists.txt': L('cmake', '#7A9CC6'),
+    'tsconfig.json': L('typescript', '#3C8CE8'), 'vite.config.js': L('vite', '#9F7BFF'), 'vite.config.ts': L('vite', '#9F7BFF'), 'tailwind.config.js': L('tailwindcss', '#38BDF8'), 'tailwind.config.ts': L('tailwindcss', '#38BDF8'),
+    '.eslintrc': L('eslint', '#8080F2'), '.eslintrc.json': L('eslint', '#8080F2'), 'eslint.config.js': L('eslint', '#8080F2'), '.prettierrc': L('prettier', '#F7B93E'), 'jest.config.js': L('jest', '#C21325'), 'vitest.config.ts': L('vitest', '#6E9F18'),
+    'readme.md': L('readme', '#8FB0FF'), 'readme': L('readme', '#8FB0FF'), 'build.gradle': L('gradle', '#7DB3D6'), 'build.gradle.kts': L('gradle', '#7DB3D6'), 'pom.xml': L('apachemaven', '#C71A36'), 'gemfile': L('ruby', '#E5484D'), 'rakefile': L('ruby', '#E5484D'),
+    'requirements.txt': L('python', '#5B9BD5'), 'pyproject.toml': L('python', '#5B9BD5'), 'go.mod': L('go', '#00ADD8'), 'go.sum': L('go', '#00ADD8'), 'composer.json': L('php', '#8892BF'), 'nginx.conf': L('nginx', '#3FB950'),
+    'next.config.js': L('nextdotjs', '#E6E6E6'), 'astro.config.mjs': L('astro', '#FF5D01'), 'svelte.config.js': L('svelte', '#FF5A2A'), 'nuxt.config.ts': L('nuxt', '#00DC82'),
+  };
+  const logoSpan = ([f, c]) => `<span class="ico logo" style="background:${c};-webkit-mask-image:url('assets/icons/frameworks/${f}.svg');mask-image:url('assets/icons/frameworks/${f}.svg')"></span>`;
   function fileIcon(name) {
     const lower = name.toLowerCase();
     const ext = P.ext(name).toLowerCase();
     const svg = (inner, c) => `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color:${c}">${inner}</svg>`;
     const badge = ([label, c, size]) => svg(`<rect x="1.6" y="2.2" width="12.8" height="11.6" rx="3.2" fill="${c}" fill-opacity=".16" stroke-width="1.2"/><text x="8" y="${size && size < 7 ? 10.6 : 11}" text-anchor="middle" font-size="${size || 6.6}" font-weight="700" font-family="JetBrains-Bold, monospace" fill="${c}" stroke="none">${label.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</text>`, c);
+    if (LOGO_NAME[lower]) return logoSpan(LOGO_NAME[lower]);
+    if (/^dockerfile\./i.test(name)) return logoSpan(LOGO_NAME.dockerfile);
+    if (/^\.env/.test(lower) || /^\.?env\./.test(lower)) { const [g, c] = ICON_BY_KIND.config; return svg(g, c); }
     if (NAME_KIND[lower]) { const [g, c] = ICON_BY_KIND[NAME_KIND[lower]]; return svg(g, c); }
+    if (LOGO_EXT[ext]) return logoSpan(LOGO_EXT[ext]);
     if (BADGES[ext]) return badge(BADGES[ext]);
     const k = KIND_OF[ext];
     if (k) { const [g, c] = ICON_BY_KIND[k]; return svg(g, c); }
@@ -194,7 +227,7 @@
     rootName.classList.remove('hidden');
     await render(false);
     document.title = P.basename(root) + ' — Excalibur';
-    try { const k = 'ex.recent'; const l = JSON.parse(localStorage.getItem(k)) || []; localStorage.setItem(k, JSON.stringify([root, ...l.filter((d) => d !== root)].slice(0, 6))); } catch (_) {}
+    EX.recent.push(root, 'folder');
     EX.git && EX.git.onRoot();
   }
 
@@ -623,7 +656,7 @@
   // ---- Files / Git switch
   const sw = [...document.querySelectorAll('.sb-switch .sw')];
   const ind = document.querySelector('.sw-ind');
-  const views = { files: document.getElementById('viewFiles'), git: document.getElementById('viewGit') };
+  const views = { files: document.getElementById('viewFiles'), git: document.getElementById('viewGit'), store: document.getElementById('viewStore') };
   let currentView = 'files';
   function moveInd() {
     const b = sw.find((x) => x.dataset.view === currentView);

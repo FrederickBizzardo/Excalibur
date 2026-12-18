@@ -1,0 +1,132 @@
+[
+{
+"id": "js-hello",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Hello, JavaScript",
+"order": 1,
+"level": 1,
+"tags": "hello console log start first run node",
+"body": "```javascript\nconst name = \"Ada\";\nconsole.log(`Hello, ${name}!`);\n```\nBackticks make a *template literal*; `${}` inserts a value. Run with **Run JavaScript** (F5) — it uses Node."
+},
+{
+"id": "js-vars",
+"lang": "javascript",
+"kind": "lesson",
+"title": "let, const and types",
+"order": 2,
+"level": 1,
+"tags": "variable let const var type number string boolean null undefined",
+"body": "```javascript\nconst pi = 3.14;      // cannot be reassigned\nlet count = 0;        // can be reassigned\ncount += 1;\ntypeof \"x\"            // 'string'\n```\nPrefer `const`; use `let` only when the value changes; avoid `var`. `null` is \"empty on purpose\", `undefined` is \"never set\"."
+},
+{
+"id": "js-arrays",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Arrays",
+"order": 3,
+"level": 1,
+"tags": "array list map filter reduce push pop find includes sort foreach",
+"body": "```javascript\nconst nums = [3, 1, 2];\nnums.push(4);\nnums.map(n => n * 2);           // [6, 2, 4, 8]\nnums.filter(n => n > 1);\nnums.reduce((a, b) => a + b, 0);\nnums.find(n => n > 2);\nnums.includes(2);\n[...nums].sort((a, b) => a - b);  // numeric sort (copy first)\n```"
+},
+{
+"id": "js-objects",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Objects",
+"order": 4,
+"level": 1,
+"tags": "object map dictionary key value destructure spread property",
+"body": "```javascript\nconst user = { name: \"Ada\", age: 36 };\nuser.name;  user[\"age\"];\nconst { name, age } = user;           // destructuring\nconst copy = { ...user, age: 37 };    // spread\nObject.keys(user); Object.entries(user);\nuser?.address?.city                   // optional chaining\n```"
+},
+{
+"id": "js-func",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Functions",
+"order": 5,
+"level": 1,
+"tags": "function arrow return parameter default callback closure this",
+"body": "```javascript\nfunction add(a, b = 0) { return a + b; }\nconst mul = (a, b) => a * b;          // arrow function\n[1, 2, 3].forEach(n => console.log(n));\n```\nFunctions are values — you can pass them to other functions (*callbacks*)."
+},
+{
+"id": "js-control",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Conditions and loops",
+"order": 6,
+"level": 1,
+"tags": "if else switch for while of in loop break",
+"body": "```javascript\nif (x > 1) {...} else if (x === 1) {...} else {...}\nfor (let i = 0; i < 3; i++) {...}\nfor (const item of items) {...}      // values\nfor (const key in obj) {...}         // keys\n```\nAlways compare with `===` (strict), not `==`."
+},
+{
+"id": "js-async",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Promises and async/await",
+"order": 7,
+"level": 2,
+"tags": "async await promise fetch then catch asynchronous http network",
+"body": "```javascript\nasync function load() {\n  try {\n    const res = await fetch(\"https://api.github.com\");\n    if (!res.ok) throw new Error(res.status);\n    return await res.json();\n  } catch (err) {\n    console.error(err);\n  }\n}\nconst [a, b] = await Promise.all([load(), load()]);\n```"
+},
+{
+"id": "js-modules",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Modules",
+"order": 8,
+"level": 2,
+"tags": "import export module require commonjs esm package npm",
+"body": "```javascript\n// math.js\nexport const add = (a, b) => a + b;\nexport default function main() {}\n// app.js\nimport main, { add } from \"./math.js\";\n```\nInstall packages with `npm install name` (or `bun add name`)."
+},
+{
+"id": "js-classes",
+"lang": "javascript",
+"kind": "lesson",
+"title": "Classes",
+"order": 9,
+"level": 2,
+"tags": "class constructor extends method static private oop",
+"body": "```javascript\nclass Animal {\n  #secret = 1;                     // private field\n  constructor(name) { this.name = name; }\n  speak() { return `${this.name} makes a sound`; }\n}\nclass Dog extends Animal {\n  speak() { return `${super.speak()}: woof`; }\n}\n```"
+},
+{
+"id": "ts-types",
+"lang": "javascript",
+"kind": "lesson",
+"title": "TypeScript types",
+"order": 10,
+"level": 2,
+"tags": "typescript type interface generic union annotation",
+"body": "```typescript\ntype Id = string | number;\ninterface User { id: Id; name: string; email?: string }\nfunction first<T>(xs: T[]): T | undefined { return xs[0]; }\nconst u: User = { id: 1, name: \"Ada\" };\n```\nTypes are erased at runtime — they only help you (and the editor) catch mistakes early."
+},
+{
+"id": "js-fetch",
+"lang": "javascript",
+"kind": "snippet",
+"title": "Fetch JSON in JavaScript",
+"order": 0,
+"level": 1,
+"tags": "fetch http request get post json api",
+"body": "```javascript\nconst res = await fetch(\"/api/items\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({ name: \"x\" }),\n});\nconst data = await res.json();\n```"
+},
+{
+"id": "js-readfile",
+"lang": "javascript",
+"kind": "snippet",
+"title": "Read a file in Node",
+"order": 0,
+"level": 1,
+"tags": "read file fs node text",
+"body": "```javascript\nimport { readFile } from \"node:fs/promises\";\nconst text = await readFile(\"data.txt\", \"utf8\");\n```"
+},
+{
+"id": "js-dom",
+"lang": "javascript",
+"kind": "snippet",
+"title": "Change the page (DOM)",
+"order": 0,
+"level": 1,
+"tags": "dom element query select click event listener html",
+"body": "```javascript\nconst btn = document.querySelector(\"#save\");\nbtn.addEventListener(\"click\", () => {\n  document.querySelector(\"#out\").textContent = \"Saved\";\n});\n```"
+}
+]

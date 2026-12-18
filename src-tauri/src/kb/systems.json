@@ -1,0 +1,252 @@
+[
+{
+"id": "go-hello",
+"lang": "go",
+"kind": "lesson",
+"title": "Hello, Go",
+"order": 1,
+"level": 1,
+"tags": "hello print start first program main run",
+"body": "```go\npackage main\n\nimport \"fmt\"\n\nfunc main() {\n    name := \"Ada\"\n    fmt.Printf(\"Hello, %s!\\n\", name)\n}\n```\nEvery Go program starts in `package main`, function `main`. Run with `go run file.go`."
+},
+{
+"id": "go-types",
+"lang": "go",
+"kind": "lesson",
+"title": "Variables and types",
+"order": 2,
+"level": 1,
+"tags": "variable type int string bool number declare",
+"body": "```go\nvar count int = 3\nname := \"Ada\"        // := declares and infers\nconst Pi = 3.14\nvar ok bool          // zero value: false\n```\nUnused variables and imports are **compile errors** in Go."
+},
+{
+"id": "go-control",
+"lang": "go",
+"kind": "lesson",
+"title": "Decisions and loops",
+"order": 3,
+"level": 1,
+"tags": "if else for while loop switch condition iterate",
+"body": "```go\nif x > 1 { } else if x == 1 { } else { }\nfor i := 0; i < 3; i++ { }\nfor _, v := range items { }     // range over slice/map\nswitch day { case \"sat\", \"sun\": ... default: ... }\n```\nGo has only `for` for loops; `for cond {}` is a while loop."
+},
+{
+"id": "go-func",
+"lang": "go",
+"kind": "lesson",
+"title": "Functions",
+"order": 4,
+"level": 1,
+"tags": "function method return parameter argument",
+"body": "```go\nfunc add(a, b int) int { return a + b }\nfunc divide(a, b float64) (float64, error) {\n    if b == 0 { return 0, errors.New(\"divide by zero\") }\n    return a / b, nil\n}\n```\nFunctions can return several values; the last is conventionally an `error`."
+},
+{
+"id": "go-coll",
+"lang": "go",
+"kind": "lesson",
+"title": "Lists and maps",
+"order": 5,
+"level": 1,
+"tags": "list array map dictionary collection vector slice",
+"body": "```go\nnums := []int{3, 1, 2}\nnums = append(nums, 4)\nm := map[string]int{\"a\": 1}\nm[\"b\"] = 2\nif v, ok := m[\"a\"]; ok { fmt.Println(v) }\nsort.Ints(nums)\n```"
+},
+{
+"id": "go-err",
+"lang": "go",
+"kind": "lesson",
+"title": "Handling errors",
+"order": 6,
+"level": 1,
+"tags": "error exception try catch result handle",
+"body": "Go returns errors instead of throwing them:\n\n```go\nf, err := os.Open(\"data.txt\")\nif err != nil {\n    return fmt.Errorf(\"open: %w\", err)\n}\ndefer f.Close()\n```\nAlways check `err` right after the call."
+},
+{
+"id": "go-conc",
+"lang": "go",
+"kind": "lesson",
+"title": "Goroutines and channels",
+"order": 7,
+"level": 2,
+"tags": "goroutine channel concurrency go sync waitgroup thread parallel",
+"body": "```go\nch := make(chan int)\ngo func() { ch <- 42 }()   // run concurrently\nfmt.Println(<-ch)\n\nvar wg sync.WaitGroup\nfor i := 0; i < 3; i++ {\n    wg.Add(1)\n    go func() { defer wg.Done(); work(i) }()\n}\nwg.Wait()\n```"
+},
+{
+"id": "java-hello",
+"lang": "java",
+"kind": "lesson",
+"title": "Hello, Java",
+"order": 1,
+"level": 1,
+"tags": "hello print start first program main run",
+"body": "```java\npublic class Main {\n    public static void main(String[] args) {\n        String name = \"Ada\";\n        System.out.println(\"Hello, \" + name + \"!\");\n    }\n}\n```\nThe file name must match the public class (`Main.java`). Run with `java Main.java`."
+},
+{
+"id": "java-types",
+"lang": "java",
+"kind": "lesson",
+"title": "Variables and types",
+"order": 2,
+"level": 1,
+"tags": "variable type int string bool number declare",
+"body": "```java\nint count = 3;\ndouble price = 9.99;\nString name = \"Ada\";\nboolean ok = true;\nvar list = new ArrayList<String>();   // var infers the type\n```\nTypes are checked at compile time; `String` and arrays are objects."
+},
+{
+"id": "java-control",
+"lang": "java",
+"kind": "lesson",
+"title": "Decisions and loops",
+"order": 3,
+"level": 1,
+"tags": "if else for while loop switch condition iterate",
+"body": "```java\nif (x > 1) { } else if (x == 1) { } else { }\nfor (int i = 0; i < 3; i++) { }\nfor (String s : items) { }\nwhile (running) { }\nswitch (day) { case \"sat\" -> ...; default -> ...; }\n```"
+},
+{
+"id": "java-func",
+"lang": "java",
+"kind": "lesson",
+"title": "Functions",
+"order": 4,
+"level": 1,
+"tags": "function method return parameter argument",
+"body": "```java\nstatic int add(int a, int b) { return a + b; }\nstatic void greet(String name) { System.out.println(\"Hi \" + name); }\n```\n`void` means \"returns nothing\". Methods live inside classes."
+},
+{
+"id": "java-coll",
+"lang": "java",
+"kind": "lesson",
+"title": "Lists and maps",
+"order": 5,
+"level": 1,
+"tags": "list array map dictionary collection vector slice",
+"body": "```java\nList<Integer> nums = new ArrayList<>(List.of(3, 1, 2));\nnums.add(4);\nCollections.sort(nums);\nMap<String, Integer> m = new HashMap<>();\nm.put(\"a\", 1);\nm.getOrDefault(\"b\", 0);\nnums.stream().map(n -> n * 2).toList();\n```"
+},
+{
+"id": "java-err",
+"lang": "java",
+"kind": "lesson",
+"title": "Handling errors",
+"order": 6,
+"level": 1,
+"tags": "error exception try catch result handle",
+"body": "```java\ntry {\n    int n = Integer.parseInt(text);\n} catch (NumberFormatException e) {\n    System.out.println(\"Not a number\");\n} finally { cleanup(); }\n```\n*Checked* exceptions (like `IOException`) must be caught or declared with `throws`."
+},
+{
+"id": "cpp-hello",
+"lang": "cpp",
+"kind": "lesson",
+"title": "Hello, C++",
+"order": 1,
+"level": 1,
+"tags": "hello print start first program main run",
+"body": "```cpp\n#include <iostream>\nint main() {\n    std::string name = \"Ada\";\n    std::cout << \"Hello, \" << name << \"!\\n\";\n}\n```\nCompile with `g++ main.cpp -o main` (the Run button does this for you)."
+},
+{
+"id": "cpp-types",
+"lang": "cpp",
+"kind": "lesson",
+"title": "Variables and types",
+"order": 2,
+"level": 1,
+"tags": "variable type int string bool number declare",
+"body": "```cpp\nint count = 3;\ndouble price = 9.99;\nstd::string name = \"Ada\";\nbool ok = true;\nauto n = 5;          // type deduced\nconst int MAX = 100;\n```"
+},
+{
+"id": "cpp-control",
+"lang": "cpp",
+"kind": "lesson",
+"title": "Decisions and loops",
+"order": 3,
+"level": 1,
+"tags": "if else for while loop switch condition iterate",
+"body": "```cpp\nif (x > 1) { } else { }\nfor (int i = 0; i < 3; ++i) { }\nfor (const auto& v : items) { }\nwhile (running) { }\n```"
+},
+{
+"id": "cpp-func",
+"lang": "cpp",
+"kind": "lesson",
+"title": "Functions",
+"order": 4,
+"level": 1,
+"tags": "function method return parameter argument",
+"body": "```cpp\nint add(int a, int b) { return a + b; }\nvoid bump(int& n) { n++; }          // reference: changes the caller's value\nauto sq = [](int x) { return x * x; };  // lambda\n```"
+},
+{
+"id": "cpp-coll",
+"lang": "cpp",
+"kind": "lesson",
+"title": "Lists and maps",
+"order": 5,
+"level": 1,
+"tags": "list array map dictionary collection vector slice",
+"body": "```cpp\n#include <vector>\n#include <map>\nstd::vector<int> v = {3, 1, 2};\nv.push_back(4);\nstd::sort(v.begin(), v.end());\nstd::map<std::string, int> m;\nm[\"a\"] = 1;\n```"
+},
+{
+"id": "cpp-err",
+"lang": "cpp",
+"kind": "lesson",
+"title": "Handling errors",
+"order": 6,
+"level": 1,
+"tags": "error exception try catch result handle",
+"body": "```cpp\ntry {\n    if (b == 0) throw std::runtime_error(\"divide by zero\");\n} catch (const std::exception& e) {\n    std::cerr << e.what() << \"\\n\";\n}\n```\nPrefer smart pointers (`std::unique_ptr`) over raw `new`/`delete` to avoid leaks."
+},
+{
+"id": "cs-hello",
+"lang": "csharp",
+"kind": "lesson",
+"title": "Hello, C#",
+"order": 1,
+"level": 1,
+"tags": "hello print start first program main run",
+"body": "```csharp\nvar name = \"Ada\";\nConsole.WriteLine($\"Hello, {name}!\");\n```\nModern C# allows top-level statements — no `Main` needed. Run with `dotnet run`."
+},
+{
+"id": "cs-types",
+"lang": "csharp",
+"kind": "lesson",
+"title": "Variables and types",
+"order": 2,
+"level": 1,
+"tags": "variable type int string bool number declare",
+"body": "```csharp\nint count = 3;\ndouble price = 9.99;\nstring name = \"Ada\";\nbool ok = true;\nvar list = new List<string>();\n```"
+},
+{
+"id": "cs-control",
+"lang": "csharp",
+"kind": "lesson",
+"title": "Decisions and loops",
+"order": 3,
+"level": 1,
+"tags": "if else for while loop switch condition iterate",
+"body": "```csharp\nif (x > 1) { } else { }\nfor (int i = 0; i < 3; i++) { }\nforeach (var s in items) { }\nvar label = x switch { 1 => \"one\", _ => \"many\" };\n```"
+},
+{
+"id": "cs-func",
+"lang": "csharp",
+"kind": "lesson",
+"title": "Functions",
+"order": 4,
+"level": 1,
+"tags": "function method return parameter argument",
+"body": "```csharp\nstatic int Add(int a, int b) => a + b;\nstatic async Task<string> LoadAsync() { await Task.Delay(100); return \"ok\"; }\n```"
+},
+{
+"id": "cs-coll",
+"lang": "csharp",
+"kind": "lesson",
+"title": "Lists and maps",
+"order": 5,
+"level": 1,
+"tags": "list array map dictionary collection vector slice",
+"body": "```csharp\nvar nums = new List<int> { 3, 1, 2 };\nnums.Add(4);\nvar big = nums.Where(n => n > 1).OrderBy(n => n).ToList();   // LINQ\nvar d = new Dictionary<string, int> { [\"a\"] = 1 };\n```"
+},
+{
+"id": "cs-err",
+"lang": "csharp",
+"kind": "lesson",
+"title": "Handling errors",
+"order": 6,
+"level": 1,
+"tags": "error exception try catch result handle",
+"body": "```csharp\ntry { int n = int.Parse(text); }\ncatch (FormatException) { Console.WriteLine(\"Not a number\"); }\nfinally { }\n```"
+}
+]

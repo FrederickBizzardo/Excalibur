@@ -1,0 +1,322 @@
+[
+{
+"id": "rb-1",
+"lang": "ruby",
+"kind": "lesson",
+"title": "Hello, Ruby",
+"order": 1,
+"level": 1,
+"tags": "hello puts print start ruby",
+"body": "```ruby\nname = \"Ada\"\nputs \"Hello, #{name}!\"\n```\n`#{}` inserts a value into a double-quoted string."
+},
+{
+"id": "rb-2",
+"lang": "ruby",
+"kind": "lesson",
+"title": "Arrays and hashes",
+"order": 2,
+"level": 1,
+"tags": "array hash list map dictionary each ruby",
+"body": "```ruby\nnums = [3, 1, 2]\nnums << 4\nnums.map { |n| n * 2 }\nnums.select(&:even?)\nuser = { name: \"Ada\", age: 36 }\nuser[:name]\n```"
+},
+{
+"id": "rb-3",
+"lang": "ruby",
+"kind": "lesson",
+"title": "Methods and blocks",
+"order": 3,
+"level": 1,
+"tags": "method def function block yield return ruby",
+"body": "```ruby\ndef greet(name, punctuation: \"!\")\n  \"Hello, #{name}#{punctuation}\"\nend\n[1, 2].each { |n| puts n }\n```\nThe last expression is returned automatically."
+},
+{
+"id": "rb-4",
+"lang": "ruby",
+"kind": "lesson",
+"title": "Classes",
+"order": 4,
+"level": 1,
+"tags": "class object initialize attr oop ruby",
+"body": "```ruby\nclass Dog\n  attr_reader :name\n  def initialize(name) = @name = name\n  def bark = \"#{name} says woof\"\nend\n```"
+},
+{
+"id": "php-1",
+"lang": "php",
+"kind": "lesson",
+"title": "Hello, PHP",
+"order": 1,
+"level": 1,
+"tags": "hello echo start tags php",
+"body": "```php\n<?php\n$name = \"Ada\";\necho \"Hello, $name!\";\n```\nVariables start with `$`. Run with `php file.php`."
+},
+{
+"id": "php-2",
+"lang": "php",
+"kind": "lesson",
+"title": "Arrays",
+"order": 2,
+"level": 1,
+"tags": "array list map associative foreach php",
+"body": "```php\n$nums = [3, 1, 2];\n$nums[] = 4;\n$user = ['name' => 'Ada'];\nforeach ($user as $k => $v) { echo \"$k=$v\"; }\nsort($nums);\n```"
+},
+{
+"id": "php-3",
+"lang": "php",
+"kind": "lesson",
+"title": "Functions and classes",
+"order": 3,
+"level": 1,
+"tags": "function class method public private oop php",
+"body": "```php\nfunction add(int $a, int $b): int { return $a + $b; }\n\nclass Dog {\n    public function __construct(private string $name) {}\n    public function bark(): string { return \"{$this->name} says woof\"; }\n}\n```"
+},
+{
+"id": "php-4",
+"lang": "php",
+"kind": "lesson",
+"title": "Safe database queries",
+"order": 4,
+"level": 1,
+"tags": "pdo sql database prepare injection query php",
+"body": "```php\n$stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');\n$stmt->execute([$id]);\n$user = $stmt->fetch();\n```\nNever put user input directly into a query string — use placeholders."
+},
+{
+"id": "kt-1",
+"lang": "kotlin",
+"kind": "lesson",
+"title": "Hello, Kotlin",
+"order": 1,
+"level": 1,
+"tags": "hello println fun main kotlin",
+"body": "```kotlin\nfun main() {\n    val name = \"Ada\"\n    println(\"Hello, $name!\")\n}\n```\n`val` is read-only, `var` can change."
+},
+{
+"id": "kt-2",
+"lang": "kotlin",
+"kind": "lesson",
+"title": "Null safety",
+"order": 2,
+"level": 1,
+"tags": "null nullable safe call elvis kotlin",
+"body": "```kotlin\nvar s: String? = null\ns?.length          // null if s is null\ns?.length ?: 0     // default\ns!!.length         // crash if null (avoid)\n```"
+},
+{
+"id": "kt-3",
+"lang": "kotlin",
+"kind": "lesson",
+"title": "Collections",
+"order": 3,
+"level": 1,
+"tags": "list map filter collection listof kotlin",
+"body": "```kotlin\nval nums = listOf(3, 1, 2)\nnums.map { it * 2 }.filter { it > 2 }.sorted()\nval m = mutableMapOf(\"a\" to 1)\n```"
+},
+{
+"id": "kt-4",
+"lang": "kotlin",
+"kind": "lesson",
+"title": "Classes",
+"order": 4,
+"level": 1,
+"tags": "class data object oop kotlin",
+"body": "```kotlin\ndata class User(val name: String, val age: Int)\nval u = User(\"Ada\", 36).copy(age = 37)\n```"
+},
+{
+"id": "sw-1",
+"lang": "swift",
+"kind": "lesson",
+"title": "Hello, Swift",
+"order": 1,
+"level": 1,
+"tags": "hello print start swift",
+"body": "```swift\nlet name = \"Ada\"\nprint(\"Hello, \\(name)!\")\n```\n`let` is constant, `var` is variable."
+},
+{
+"id": "sw-2",
+"lang": "swift",
+"kind": "lesson",
+"title": "Optionals",
+"order": 2,
+"level": 1,
+"tags": "optional nil unwrap guard if let swift",
+"body": "```swift\nvar s: String? = nil\nif let s { print(s.count) }\nguard let n = Int(text) else { return }\nlet x = s ?? \"default\"\n```"
+},
+{
+"id": "sw-3",
+"lang": "swift",
+"kind": "lesson",
+"title": "Structs and functions",
+"order": 3,
+"level": 1,
+"tags": "struct func class protocol swift",
+"body": "```swift\nstruct Point { var x: Double; var y: Double }\nfunc add(_ a: Int, to b: Int) -> Int { a + b }\n```"
+},
+{
+"id": "sw-4",
+"lang": "swift",
+"kind": "lesson",
+"title": "Collections",
+"order": 4,
+"level": 1,
+"tags": "array dictionary map filter swift",
+"body": "```swift\nvar nums = [3, 1, 2]\nnums.append(4)\nnums.map { $0 * 2 }.filter { $0 > 2 }\nvar d = [\"a\": 1]\n```"
+},
+{
+"id": "sql-1",
+"lang": "sql",
+"kind": "lesson",
+"title": "SELECT basics",
+"order": 1,
+"level": 1,
+"tags": "select from where order limit query sql",
+"body": "```sql\nSELECT name, age FROM users\nWHERE age >= 18\nORDER BY age DESC\nLIMIT 10;\n```"
+},
+{
+"id": "sql-2",
+"lang": "sql",
+"kind": "lesson",
+"title": "Changing data",
+"order": 2,
+"level": 1,
+"tags": "insert update delete modify sql",
+"body": "```sql\nINSERT INTO users (name, age) VALUES ('Ada', 36);\nUPDATE users SET age = 37 WHERE name = 'Ada';\nDELETE FROM users WHERE id = 5;\n```\nAlways include `WHERE` on UPDATE and DELETE, or every row changes."
+},
+{
+"id": "sql-3",
+"lang": "sql",
+"kind": "lesson",
+"title": "Joins",
+"order": 3,
+"level": 1,
+"tags": "join inner left combine tables foreign key sql",
+"body": "```sql\nSELECT o.id, u.name\nFROM orders o\nJOIN users u ON u.id = o.user_id;\n```\n`LEFT JOIN` keeps rows with no match."
+},
+{
+"id": "sql-4",
+"lang": "sql",
+"kind": "lesson",
+"title": "Grouping",
+"order": 4,
+"level": 1,
+"tags": "group by count sum avg aggregate having sql",
+"body": "```sql\nSELECT country, COUNT(*) AS n, AVG(age) AS avg_age\nFROM users\nGROUP BY country\nHAVING COUNT(*) > 5;\n```"
+},
+{
+"id": "sh-1",
+"lang": "shell",
+"kind": "lesson",
+"title": "Shell basics",
+"order": 1,
+"level": 1,
+"tags": "bash shell command script echo variable shell",
+"body": "```bash\n#!/usr/bin/env bash\nname=\"Ada\"\necho \"Hello, $name\"\nls -la | grep \".js\"\n```\nNo spaces around `=` when assigning."
+},
+{
+"id": "sh-2",
+"lang": "shell",
+"kind": "lesson",
+"title": "Conditions and loops",
+"order": 2,
+"level": 1,
+"tags": "if for while test bash shell",
+"body": "```bash\nif [ -f \"$file\" ]; then echo exists; fi\nfor f in *.txt; do echo \"$f\"; done\nwhile read -r line; do echo \"$line\"; done < data.txt\n```\nAlways quote variables: `\"$file\"`."
+},
+{
+"id": "html-1",
+"lang": "html",
+"kind": "lesson",
+"title": "Page structure",
+"order": 1,
+"level": 1,
+"tags": "html page structure head body doctype html",
+"body": "```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"UTF-8\"><title>Page</title></head>\n<body>\n  <h1>Hello</h1>\n  <p>Some <a href=\"/about\">link</a>.</p>\n</body>\n</html>\n```"
+},
+{
+"id": "html-2",
+"lang": "html",
+"kind": "lesson",
+"title": "Forms and inputs",
+"order": 2,
+"level": 1,
+"tags": "form input button label submit html",
+"body": "```html\n<form action=\"/save\" method=\"post\">\n  <label for=\"n\">Name</label>\n  <input id=\"n\" name=\"name\" required>\n  <button type=\"submit\">Save</button>\n</form>\n```"
+},
+{
+"id": "html-3",
+"lang": "html",
+"kind": "lesson",
+"title": "Semantic tags",
+"order": 3,
+"level": 1,
+"tags": "header nav main section article footer accessibility html",
+"body": "Use `<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<footer>` instead of generic `<div>`s — screen readers and search engines understand them."
+},
+{
+"id": "css-1",
+"lang": "css",
+"kind": "lesson",
+"title": "Selectors and the box model",
+"order": 1,
+"level": 1,
+"tags": "css selector class id margin padding border box css",
+"body": "```css\n.card { padding: 16px; margin: 8px; border: 1px solid #444; border-radius: 12px; }\n#title { font-size: 24px; }\na:hover { color: tomato; }\n*, *::before, *::after { box-sizing: border-box; }\n```"
+},
+{
+"id": "css-2",
+"lang": "css",
+"kind": "lesson",
+"title": "Flexbox",
+"order": 2,
+"level": 1,
+"tags": "flex layout center align justify row column css",
+"body": "```css\n.row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }\n.col { display: flex; flex-direction: column; }\n```\nCenter anything: `display:grid; place-items:center`."
+},
+{
+"id": "css-3",
+"lang": "css",
+"kind": "lesson",
+"title": "Grid",
+"order": 3,
+"level": 1,
+"tags": "grid layout columns rows template css",
+"body": "```css\n.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }\n```"
+},
+{
+"id": "css-4",
+"lang": "css",
+"kind": "lesson",
+"title": "Responsive design",
+"order": 4,
+"level": 1,
+"tags": "media query responsive mobile breakpoint css",
+"body": "```css\n@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }\n```"
+},
+{
+"id": "dt-1",
+"lang": "dart",
+"kind": "lesson",
+"title": "Hello, Dart",
+"order": 1,
+"level": 1,
+"tags": "hello print main dart",
+"body": "```dart\nvoid main() {\n  final name = 'Ada';\n  print('Hello, $name!');\n}\n```"
+},
+{
+"id": "dt-2",
+"lang": "dart",
+"kind": "lesson",
+"title": "Null safety and collections",
+"order": 2,
+"level": 1,
+"tags": "null safety list map dart",
+"body": "```dart\nString? s;\nprint(s ?? 'none');\nfinal nums = [3, 1, 2]..sort();\nfinal m = {'a': 1};\n```"
+},
+{
+"id": "lua-1",
+"lang": "lua",
+"kind": "lesson",
+"title": "Lua basics",
+"order": 1,
+"level": 1,
+"tags": "hello print table function local lua",
+"body": "```lua\nlocal name = \"Ada\"\nprint(\"Hello, \" .. name)\nlocal t = { 3, 1, 2 }       -- tables are arrays AND maps\ntable.insert(t, 4)\nfor i, v in ipairs(t) do print(i, v) end\n```\nArrays start at **1**."
+}
+]

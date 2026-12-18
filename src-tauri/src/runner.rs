@@ -18,7 +18,7 @@ pub struct Found {
 }
 
 #[derive(Serialize, Clone)]
-pub struct Missing {
+pub(crate) struct Missing {
     name: String,
     why: String,
     install: Vec<String>,
@@ -38,6 +38,7 @@ pub struct Plan {
 /* ------------------------------------------------------------------ process helpers */
 
 /// Runs a program with a hard time limit. Returns (success, stdout+stderr) or None on spawn failure / timeout.
+/// Both pipes are drained on their own threads, so a chatty compiler can never block on a full pipe.
 fn capture(prog: &Path, args: &[&str], path_env: Option<&OsString>, limit: Duration) -> Option<(bool, String)> {
     use std::io::Read;
     let mut cmd = Command::new(prog);
@@ -51,17 +52,23 @@ fn capture(prog: &Path, args: &[&str], path_env: Option<&OsString>, limit: Durat
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     let mut child = cmd.spawn().ok()?;
+    let drain = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut p) = pipe {
+                let _ = p.read_to_end(&mut buf);
+            }
+            String::from_utf8_lossy(&buf).into_owned()
+        })
+    };
+    let h_out = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let h_err = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
     let start = Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let mut text = String::new();
-                if let Some(mut o) = child.stdout.take() {
-                    let _ = o.read_to_string(&mut text);
-                }
-                if let Some(mut e) = child.stderr.take() {
-                    let _ = e.read_to_string(&mut text);
-                }
+                let mut text = h_out.join().unwrap_or_default();
+                text.push_str(&h_err.join().unwrap_or_default());
                 return Some((status.success(), text));
             }
             Ok(None) => {
@@ -70,11 +77,30 @@ fn capture(prog: &Path, args: &[&str], path_env: Option<&OsString>, limit: Durat
                     let _ = child.wait();
                     return None;
                 }
-                std::thread::sleep(Duration::from_millis(15));
+                std::thread::sleep(Duration::from_millis(10));
             }
             Err(_) => return None,
         }
     }
+}
+
+static CLT_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Finds a tool the way the user's terminal would (with the macOS stub guard); used by the error checker.
+pub(crate) fn locate(name: &str) -> Option<(PathBuf, OsString)> {
+    let ctx = Ctx::new(false);
+    let p = ctx.find(name)?;
+    if cfg!(target_os = "macos") && p.parent() == Some(Path::new("/usr/bin")) {
+        const SHIMS: [&str; 10] = ["clang", "clang++", "gcc", "g++", "cc", "c++", "python3", "python", "git", "make"];
+        if SHIMS.contains(&name) && !ctx.clt_installed() {
+            return None;
+        }
+    }
+    Some((p, ctx.path_env.clone()))
+}
+
+pub(crate) fn run_tool(prog: &Path, args: &[&str], path_env: &OsString, limit: Duration) -> Option<(bool, String)> {
+    capture(prog, args, Some(path_env), limit)
 }
 
 fn is_executable(p: &Path) -> bool {
@@ -161,6 +187,9 @@ impl Ctx {
     /// macOS only: /usr/bin/{clang,python3,git,…} are stubs that pop up an installer dialog when the
     /// Command Line Tools are missing, so we never run them unless the tools are really there.
     fn clt_installed(&self) -> bool {
+        if CLT_OK.load(std::sync::atomic::Ordering::Relaxed) {
+            return true;
+        }
         if let Some(v) = self.clt.get() {
             return v;
         }
@@ -168,6 +197,9 @@ impl Ctx {
             .map(|(ok, _)| ok)
             .unwrap_or(false);
         self.clt.set(Some(v));
+        if v {
+            CLT_OK.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         v
     }
 
@@ -258,12 +290,41 @@ fn hint(kind: &str) -> (Vec<String>, String) {
             if win { s(&["winget install Rustlang.Rustup"]) } else { s(&["curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"]) },
             "rustup.rs",
         ),
-        _ => (vec![], ""),
+        other => {
+            // (display name, brew formula / apt package, winget id, site)
+            let (brew, apt, winget, site): (&str, &str, &str, &str) = match other {
+                "ruby" => ("ruby", "ruby", "RubyInstallerTeam.Ruby.3.3", "ruby-lang.org"),
+                "php" => ("php", "php-cli", "PHP.PHP.8.3", "php.net"),
+                "perl" => ("perl", "perl", "StrawberryPerl.StrawberryPerl", "perl.org"),
+                "lua" => ("lua", "lua5.4", "DEVCOM.Lua", "lua.org"),
+                "r" => ("r", "r-base", "RProject.R", "r-project.org"),
+                "go" => ("go", "golang", "GoLang.Go", "go.dev/dl"),
+                "julia" => ("julia", "julia", "Julialang.Julia", "julialang.org"),
+                "elixir" => ("elixir", "elixir", "ElixirLang.Elixir", "elixir-lang.org"),
+                "dart" => ("dart-sdk", "dart", "Google.DartSDK", "dart.dev"),
+                "coffeescript" => ("coffeescript", "coffeescript", "", "coffeescript.org"),
+                "clojure" => ("clojure/tools/clojure", "clojure", "", "clojure.org"),
+                "scala" => ("Virtuslab/scala-cli/scala-cli", "scala", "", "scala-cli.virtuslab.org"),
+                "powershell" => ("powershell", "powershell", "Microsoft.PowerShell", "learn.microsoft.com/powershell"),
+                "swift" => ("", "swiftlang", "Swift.Toolchain", "swift.org/install"),
+                "bash" => ("bash", "bash", "Git.Git", "gnu.org/software/bash"),
+                "dotnet" => ("dotnet-sdk", "dotnet-sdk-9.0", "Microsoft.DotNet.SDK.9", "dotnet.microsoft.com/download"),
+                "kotlin" => ("kotlin", "", "", "kotlinlang.org/docs/command-line.html"),
+                "pascal" => ("fpc", "fpc", "", "freepascal.org"),
+                _ => ("", "", "", ""),
+            };
+            let cmds = if other == "swift" && mac { s(&["xcode-select --install"]) }
+                else if mac && !brew.is_empty() { s(&[&format!("brew install {}", brew)]) }
+                else if win && !winget.is_empty() { s(&[&format!("winget install {}", winget)]) }
+                else if !apt.is_empty() && !mac && !win { s(&[&format!("sudo apt install {}", apt)]) }
+                else { vec![] };
+            (cmds, site)
+        }
     };
     (cmds, url.to_string())
 }
 
-fn missing(kind: &str, name: &str, why: &str) -> Missing {
+pub(crate) fn missing(kind: &str, name: &str, why: &str) -> Missing {
     let (install, url) = hint(kind);
     Missing { name: name.into(), why: why.into(), install, url }
 }
@@ -298,6 +359,20 @@ fn out_path(file: &Path) -> String {
     dir.join(format!("{stem}{ext}")).to_string_lossy().into_owned()
 }
 
+fn find_up_ext(start: &Path, exts: &[&str]) -> Option<PathBuf> {
+    let mut cur = Some(start);
+    while let Some(d) = cur {
+        if let Ok(rd) = std::fs::read_dir(d) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.extension().and_then(|x| x.to_str()).map_or(false, |x| exts.contains(&x)) { return Some(p); }
+            }
+        }
+        cur = d.parent();
+    }
+    None
+}
+
 fn find_up(start: &Path, name: &str) -> Option<PathBuf> {
     let mut dir = start.to_path_buf();
     for _ in 0..8 {
@@ -310,6 +385,38 @@ fn find_up(start: &Path, name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Languages that run a source file straight through an interpreter or `go run`-style launcher.
+struct Interp {
+    label: &'static str,
+    kind: &'static str,
+    need: &'static str,
+    why: &'static str,
+    bins: &'static [(&'static str, &'static [&'static str])],
+    args: &'static [&'static str],
+}
+
+fn interp(lang: &str) -> Option<Interp> {
+    Some(match lang {
+        "ruby" => Interp { label: "Ruby", kind: "ruby", need: "Ruby", why: "the interpreter that runs .rb files", bins: &[("ruby", &["--version"])], args: &[] },
+        "php" => Interp { label: "PHP", kind: "php", need: "PHP", why: "the command-line interpreter that runs .php files", bins: &[("php", &["--version"])], args: &[] },
+        "perl" => Interp { label: "Perl", kind: "perl", need: "Perl", why: "the interpreter that runs .pl files", bins: &[("perl", &["--version"])], args: &[] },
+        "lua" => Interp { label: "Lua", kind: "lua", need: "Lua", why: "the interpreter that runs .lua files", bins: &[("lua", &["-v"]), ("lua5.4", &["-v"]), ("luajit", &["-v"])], args: &[] },
+        "r" => Interp { label: "R", kind: "r", need: "R (Rscript)", why: "runs .R scripts", bins: &[("Rscript", &["--version"])], args: &[] },
+        "go" => Interp { label: "Go", kind: "go", need: "Go", why: "builds and runs .go files with `go run`", bins: &[("go", &["version"])], args: &["run"] },
+        "julia" => Interp { label: "Julia", kind: "julia", need: "Julia", why: "runs .jl files", bins: &[("julia", &["--version"])], args: &[] },
+        "elixir" => Interp { label: "Elixir", kind: "elixir", need: "Elixir", why: "runs .exs scripts", bins: &[("elixir", &["--version"])], args: &[] },
+        "dart" => Interp { label: "Dart", kind: "dart", need: "Dart SDK", why: "runs .dart files with `dart run`", bins: &[("dart", &["--version"])], args: &["run"] },
+        "swift" => Interp { label: "Swift", kind: "swift", need: "Swift toolchain", why: "runs .swift files", bins: &[("swift", &["--version"])], args: &[] },
+        "shell" => Interp { label: "Shell", kind: "bash", need: "bash", why: "runs shell scripts", bins: &[("bash", &["--version"]), ("sh", &["-c", "echo"])], args: &[] },
+        "powershell" => Interp { label: "PowerShell", kind: "powershell", need: "PowerShell (pwsh)", why: "runs .ps1 scripts", bins: &[("pwsh", &["--version"])], args: &["-File"] },
+        "coffeescript" => Interp { label: "CoffeeScript", kind: "coffee", need: "CoffeeScript", why: "runs .coffee files", bins: &[("coffee", &["--version"])], args: &[] },
+        "clojure" => Interp { label: "Clojure", kind: "clojure", need: "Clojure CLI", why: "runs .clj files", bins: &[("clojure", &["--version"]), ("clj", &["--version"])], args: &["-M"] },
+        "fsharp" => Interp { label: "F#", kind: "dotnet", need: ".NET SDK", why: "runs .fsx scripts with `dotnet fsi`", bins: &[("dotnet", &["--version"])], args: &["fsi"] },
+        "scala" => Interp { label: "Scala", kind: "scala", need: "scala-cli", why: "runs .scala files", bins: &[("scala-cli", &["--version"]), ("scala", &["-version"])], args: &["run"] },
+        _ => return None,
+    })
 }
 
 fn plan_for(lang: &str, path: &str, ctx: &Ctx) -> Plan {
@@ -483,10 +590,81 @@ fn plan_for(lang: &str, path: &str, ctx: &Ctx) -> Plan {
                 )),
             }
         }
-        _ => {
-            label = "";
-            note = Some("This language can't be run.".into());
+        "csharp" => {
+            label = "C#";
+            match ctx.probe("dotnet", &["--version"]) {
+                Some((t, v)) => {
+                    let proj = file.parent().and_then(|d| find_up_ext(d, &["csproj", "sln"]));
+                    if let Some(p) = proj {
+                        command = Some(cmdline(&t.path, &["run", "--project", &p.to_string_lossy()]));
+                        found.push(t);
+                    } else if at_least(&v, 10, 0) {
+                        command = Some(cmdline(&t.path, &["run", f]));
+                        found.push(t);
+                    } else {
+                        found.push(t);
+                        note = Some("Single .cs files need the .NET 10 SDK. With an older SDK, open a folder that contains a .csproj (create one with `dotnet new console`).".into());
+                    }
+                }
+                None => miss.push(missing("dotnet", ".NET SDK", "builds and runs C# programs")),
+            }
         }
+        "kotlin" => {
+            label = "Kotlin";
+            if ext == "kts" {
+                match ctx.probe("kotlin", &["-version"]) {
+                    Some((t, _)) => { command = Some(cmdline(&t.path, &[f])); found.push(t); }
+                    None => miss.push(missing("kotlin", "Kotlin compiler (kotlin)", "runs .kts scripts")),
+                }
+            } else {
+                match (ctx.probe("kotlinc", &["-version"]), ctx.probe("java", &["-version"])) {
+                    (Some((k, _)), Some((j, _))) => {
+                        let out = format!("{}.jar", out_path(file));
+                        command = Some(then(cmdline(&k.path, &[f, "-include-runtime", "-d", &out]), cmdline(&j.path, &["-jar", &out])));
+                        found.push(k); found.push(j);
+                    }
+                    (k, j) => {
+                        if let Some((k, _)) = k { found.push(k); } else { miss.push(missing("kotlin", "Kotlin compiler (kotlinc)", "compiles .kt files")); }
+                        if let Some((j, _)) = j { found.push(j); } else { miss.push(missing("jdk", "Java runtime", "runs the compiled Kotlin program")); }
+                    }
+                }
+            }
+        }
+        "pascal" => {
+            label = "Pascal";
+            match ctx.probe("fpc", &["-iV"]) {
+                Some((t, _)) => { let out = out_path(file); command = Some(then(cmdline(&t.path, &[f, &format!("-o{}", out)]), cmdline(&out, &[]))); found.push(t); }
+                None => miss.push(missing("pascal", "Free Pascal (fpc)", "compiles .pas files")),
+            }
+        }
+        "objective-c" => {
+            label = "Objective-C";
+            match ctx.probe("clang", &["--version"]) {
+                Some((t, _)) => { let out = out_path(file); command = Some(then(cmdline(&t.path, &["-framework", "Foundation", f, "-o", &out]), cmdline(&out, &[]))); found.push(t); }
+                None => miss.push(missing("cc", "clang", "compiles Objective-C (macOS Command Line Tools)")),
+            }
+        }
+        other => match interp(other) {
+            Some(i) => {
+                label = i.label;
+                let mut ok = false;
+                for (bin, ver) in i.bins {
+                    if let Some((t, _)) = ctx.probe(bin, ver) {
+                        let mut a: Vec<&str> = i.args.to_vec();
+                        a.push(f);
+                        command = Some(cmdline(&t.path, &a));
+                        found.push(t);
+                        ok = true;
+                        break;
+                    }
+                }
+                if !ok { miss.push(missing(i.kind, i.need, i.why)); }
+            }
+            None => {
+                label = "";
+                note = Some("This language can't be run.".into());
+            }
+        },
     }
 
     Plan {
@@ -514,4 +692,40 @@ pub async fn run_prepare(lang: String, path: String) -> Result<Plan, String> {
     tauri::async_runtime::spawn_blocking(move || prepare(&lang, &path))
         .await
         .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct ToolRow {
+    lang: String,
+    label: String,
+    runnable: bool,
+    installed: bool,
+    found: Vec<Found>,
+    missing: Vec<Missing>,
+}
+
+fn sample_ext(lang: &str) -> &'static str {
+    match lang {
+        "javascript" => "js", "typescript" => "ts", "python" => "py", "java" => "java", "cpp" => "cpp", "rust" => "rs", "go" => "go",
+        "ruby" => "rb", "php" => "php", "perl" => "pl", "lua" => "lua", "r" => "R", "julia" => "jl", "elixir" => "exs", "dart" => "dart",
+        "swift" => "swift", "shell" => "sh", "powershell" => "ps1", "coffeescript" => "coffee", "clojure" => "clj", "scala" => "scala",
+        "csharp" => "cs", "kotlin" => "kt", "fsharp" => "fsx", "pascal" => "pas", "objective-c" => "m", _ => "txt",
+    }
+}
+
+/// Which toolchains are installed: the Store shows this so the user knows what to install for running programs
+/// and for real compiler errors.
+#[tauri::command]
+pub async fn tools_status(langs: Vec<String>) -> Result<Vec<ToolRow>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ctx = Ctx::new(true);
+        langs.iter().map(|l| {
+            let path = format!("/tmp/excalibur-check/main.{}", sample_ext(l));
+            let plan = plan_for(l, &path, &ctx);
+            let runnable = plan.note.as_deref() != Some("This language can't be run.");
+            ToolRow { lang: l.clone(), label: plan.label.clone(), runnable, installed: runnable && plan.missing.is_empty(), found: plan.found, missing: plan.missing }
+        }).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }

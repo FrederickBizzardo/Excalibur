@@ -1,0 +1,162 @@
+[
+{
+"id": "py-hello",
+"lang": "python",
+"kind": "lesson",
+"title": "Hello, Python",
+"order": 1,
+"level": 1,
+"tags": "hello print start first program run",
+"body": "Python reads your file top to bottom. No `main` function is required.\n\n```python\nname = input(\"Your name: \")\nprint(f\"Hello, {name}!\")\n```\n`f\"...\"` is an *f-string*: anything in `{}` is replaced by its value. Run it with the **Run Python** button (F5)."
+},
+{
+"id": "py-types",
+"lang": "python",
+"kind": "lesson",
+"title": "Variables and types",
+"order": 2,
+"level": 1,
+"tags": "variable type int float str bool none number string",
+"body": "Python figures out types for you.\n\n```python\nage = 30          # int\nprice = 9.99      # float\nname = \"Ada\"      # str\nok = True         # bool\nnothing = None    # no value\n```\nConvert with `int(\"5\")`, `str(5)`, `float(\"1.5\")`. `type(x)` tells you what something is."
+},
+{
+"id": "py-strings",
+"lang": "python",
+"kind": "lesson",
+"title": "Working with strings",
+"order": 3,
+"level": 1,
+"tags": "string text split join format upper lower replace slice strip",
+"body": "```python\ns = \"  Hello World  \"\ns.strip()              # 'Hello World'\ns.lower(), s.upper()\n\"a,b,c\".split(\",\")     # ['a', 'b', 'c']\n\"-\".join([\"a\", \"b\"])   # 'a-b'\ns.replace(\"World\", \"Python\")\ns[2:7]                 # slicing: 'Hello'\nf\"{3.14159:.2f}\"       # '3.14'\n```"
+},
+{
+"id": "py-list",
+"lang": "python",
+"kind": "lesson",
+"title": "Lists",
+"order": 4,
+"level": 1,
+"tags": "list array append remove index sort slice comprehension",
+"body": "```python\nnums = [3, 1, 2]\nnums.append(4)         # add to the end\nnums.remove(1)         # remove a value\nnums[0]                # first item\nnums[-1]               # last item\nsorted(nums)           # new sorted list\n[n * 2 for n in nums]  # list comprehension\n[n for n in nums if n > 2]\n```"
+},
+{
+"id": "py-dict",
+"lang": "python",
+"kind": "lesson",
+"title": "Dictionaries",
+"order": 5,
+"level": 1,
+"tags": "dict dictionary map key value get items keys",
+"body": "```python\nuser = {\"name\": \"Ada\", \"age\": 36}\nuser[\"name\"]            # 'Ada'\nuser.get(\"email\", \"-\")  # safe lookup with default\nuser[\"email\"] = \"a@b\"   # add or change\nfor key, value in user.items():\n    print(key, value)\n```\n`KeyError` means the key is missing — use `.get()` or check with `if key in user`."
+},
+{
+"id": "py-control",
+"lang": "python",
+"kind": "lesson",
+"title": "if, for and while",
+"order": 6,
+"level": 1,
+"tags": "if elif else for while range loop break continue enumerate",
+"body": "```python\nif score >= 90:\n    grade = \"A\"\nelif score >= 80:\n    grade = \"B\"\nelse:\n    grade = \"C\"\n\nfor i in range(3):          # 0, 1, 2\n    print(i)\nfor i, item in enumerate(items):\n    print(i, item)\nwhile not done:\n    done = step()\n```\nIndentation *is* the syntax — use 4 spaces consistently."
+},
+{
+"id": "py-func",
+"lang": "python",
+"kind": "lesson",
+"title": "Functions",
+"order": 7,
+"level": 1,
+"tags": "function def return parameter argument default keyword args kwargs",
+"body": "```python\ndef greet(name, punctuation=\"!\"):\n    return f\"Hello, {name}{punctuation}\"\n\ngreet(\"Ada\")                 # 'Hello, Ada!'\ngreet(\"Ada\", punctuation=\".\")\ndef total(*nums):            # any number of arguments\n    return sum(nums)\n```\nIf a function prints but you need the value elsewhere, use `return`, not `print`."
+},
+{
+"id": "py-errors",
+"lang": "python",
+"kind": "lesson",
+"title": "Handling errors",
+"order": 8,
+"level": 1,
+"tags": "try except exception raise finally error handle",
+"body": "```python\ntry:\n    n = int(input(\"Number: \"))\nexcept ValueError:\n    print(\"That was not a number\")\nelse:\n    print(n * 2)\nfinally:\n    print(\"done\")\n```\nCatch the **specific** exception you expect; a bare `except:` hides real bugs."
+},
+{
+"id": "py-files",
+"lang": "python",
+"kind": "lesson",
+"title": "Reading and writing files",
+"order": 9,
+"level": 2,
+"tags": "file read write open with path csv json",
+"body": "```python\nwith open(\"notes.txt\", \"r\", encoding=\"utf-8\") as f:\n    text = f.read()          # or: for line in f:\nwith open(\"out.txt\", \"w\") as f:\n    f.write(\"hello\\n\")\n\nimport json\ndata = json.load(open(\"data.json\"))\n```\n`with` closes the file for you, even if an error happens."
+},
+{
+"id": "py-class",
+"lang": "python",
+"kind": "lesson",
+"title": "Classes",
+"order": 10,
+"level": 2,
+"tags": "class object self init method inheritance dataclass oop",
+"body": "```python\nclass Dog:\n    def __init__(self, name):\n        self.name = name\n    def bark(self):\n        return f\"{self.name} says woof\"\n\nfrom dataclasses import dataclass\n@dataclass\nclass Point:\n    x: int\n    y: int\n```\n`self` is the object the method was called on."
+},
+{
+"id": "py-modules",
+"lang": "python",
+"kind": "lesson",
+"title": "Modules and packages",
+"order": 11,
+"level": 2,
+"tags": "import module package pip venv install from",
+"body": "```python\nimport math\nfrom pathlib import Path\nimport numpy as np\n```\nInstall third-party packages with `pip install name` inside a virtual environment: `python3 -m venv .venv && source .venv/bin/activate`."
+},
+{
+"id": "py-async",
+"lang": "python",
+"kind": "lesson",
+"title": "async and await",
+"order": 12,
+"level": 3,
+"tags": "async await asyncio coroutine concurrent",
+"body": "```python\nimport asyncio\n\nasync def fetch(n):\n    await asyncio.sleep(1)\n    return n\n\nasync def main():\n    results = await asyncio.gather(fetch(1), fetch(2))\n    print(results)\n\nasyncio.run(main())\n```"
+},
+{
+"id": "py-sort",
+"lang": "python",
+"kind": "snippet",
+"title": "Sort a list in Python",
+"order": 0,
+"level": 1,
+"tags": "sort sorted order key reverse list",
+"body": "```python\nnums.sort()                      # in place\nsorted(nums, reverse=True)       # new list, descending\npeople.sort(key=lambda p: p[\"age\"])\n```"
+},
+{
+"id": "py-readfile",
+"lang": "python",
+"kind": "snippet",
+"title": "Read a file in Python",
+"order": 0,
+"level": 1,
+"tags": "read file open text lines",
+"body": "```python\nwith open(\"data.txt\", encoding=\"utf-8\") as f:\n    for line in f:\n        print(line.rstrip())\n```"
+},
+{
+"id": "py-http",
+"lang": "python",
+"kind": "snippet",
+"title": "HTTP request in Python",
+"order": 0,
+"level": 1,
+"tags": "http request get fetch api url json requests",
+"body": "```python\nimport json, urllib.request\n\nwith urllib.request.urlopen(\"https://api.github.com\") as r:\n    data = json.load(r)\n```\nWith the `requests` package: `requests.get(url).json()`."
+},
+{
+"id": "py-count",
+"lang": "python",
+"kind": "snippet",
+"title": "Count items in Python",
+"order": 0,
+"level": 1,
+"tags": "count frequency counter occurrences",
+"body": "```python\nfrom collections import Counter\nCounter(\"banana\")   # Counter({'a': 3, 'n': 2, 'b': 1})\n```"
+}
+]

@@ -1,0 +1,441 @@
+[
+{
+"id": "err-undef",
+"lang": "general",
+"kind": "error",
+"title": "Name is not defined",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the name is used before it exists — it was never created, is spelled differently, or lives in another scope (a different function or block).\n**Fix:** check the spelling and capitalisation, create the variable before using it, or pass it in as a parameter. Excalibur's fix suggests the closest name that *is* visible, or creates it for you.",
+"match": [
+"not defined",
+"undefined name",
+"nameerror",
+"cannot find value",
+"cannot find symbol",
+"undeclared",
+"unresolved",
+"is not declared",
+"undefined variable",
+"cannot find name"
+]
+},
+{
+"id": "err-expected",
+"lang": "general",
+"kind": "error",
+"title": "Missing symbol",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the parser reached a point where the grammar needs a specific symbol (`)`, `}`, `:`, `;`, a quote…) and found something else — usually an opening bracket or quote that was never closed earlier.\n**Fix:** look at the marked spot *and the line above it*. Count brackets and quotes; the Apply fix inserts the missing one.",
+"match": [
+"expected ",
+"missing ",
+"unexpected token",
+"invalid syntax",
+"syntaxerror",
+"parse error",
+"unexpected end",
+"unterminated"
+]
+},
+{
+"id": "err-never-closed",
+"lang": "general",
+"kind": "error",
+"title": "Bracket was never closed",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** every `(`, `[`, `{` and quote must be closed in the reverse order it was opened. One is missing, extra, or of the wrong kind.\n**Fix:** apply the suggestion, or step through the line and pair each opener with its closer.",
+"match": [
+"was never closed",
+"does not match",
+"unexpected “",
+"nothing is open",
+"unbalanced",
+"unclosed"
+]
+},
+{
+"id": "err-unused",
+"lang": "general",
+"kind": "error",
+"title": "Unused variable or import",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** something is created but never read. It is not wrong, but it is usually a leftover or a typo (you used a different name later).\n**Fix:** delete it, or use it. If the name is intentionally unused, prefix it with an underscore.",
+"match": [
+"unused",
+"never used",
+"is assigned but",
+"declared but"
+]
+},
+{
+"id": "err-unreachable",
+"lang": "general",
+"kind": "error",
+"title": "Unreachable code",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the lines after `return`, `break`, `continue`, `raise`/`throw` can never run.\n**Fix:** remove them, or move the early exit below them.",
+"match": [
+"unreachable",
+"dead code"
+]
+},
+{
+"id": "err-divzero",
+"lang": "general",
+"kind": "error",
+"title": "Division by zero",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** dividing by 0 is undefined and stops the program.\n**Fix:** check the divisor first — `if b != 0` — and decide what the program should do otherwise.",
+"match": [
+"division by zero",
+"zerodivision",
+"divide by zero",
+"/ 0"
+]
+},
+{
+"id": "err-type",
+"lang": "general",
+"kind": "error",
+"title": "Wrong type",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** a value of one kind was used where another is needed — adding text to a number, calling something that is not a function, passing the wrong kind of argument.\n**Fix:** convert explicitly (`int()`, `str()`, `String(...)`, `.to_string()`), or fix the variable that holds the wrong kind of value.",
+"match": [
+"typeerror",
+"type mismatch",
+"mismatched types",
+"cannot convert",
+"incompatible types",
+"not assignable",
+"is not callable",
+"unsupported operand",
+"can only concatenate"
+]
+},
+{
+"id": "err-args",
+"lang": "general",
+"kind": "error",
+"title": "Wrong number of arguments",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the call passes a different number of values than the function declares.\n**Fix:** compare the call with the definition. Excalibur suggests passing a variable that is in scope, asking the user with `input()`, or adding a parameter.",
+"match": [
+"missing 1 required",
+"required positional",
+"takes",
+"expected 2 arguments",
+"too many arguments",
+"too few arguments",
+"missing argument",
+"argument"
+]
+},
+{
+"id": "err-null",
+"lang": "general",
+"kind": "error",
+"title": "Null / None value used",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** a value is empty (`None`/`null`/`undefined`/`nil`) and the code tries to use it as if it held something.\n**Fix:** find where it was supposed to be set (a function that forgot to `return`, a lookup that found nothing) and handle the empty case before using it.",
+"match": [
+"nonetype",
+"null pointer",
+"nullpointer",
+"cannot read properties of undefined",
+"cannot read property",
+"undefined is not",
+"is null",
+"nil pointer",
+"none has no"
+]
+},
+{
+"id": "err-index",
+"lang": "general",
+"kind": "error",
+"title": "Index out of range",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the position asked for is past the end of the list. Positions start at 0, so a list of 3 has indexes 0, 1, 2.\n**Fix:** loop with `len()`/`for item in list`, or check `if i < len(list)` first.",
+"match": [
+"indexerror",
+"out of range",
+"out of bounds",
+"arrayindexoutofbounds",
+"index out of"
+]
+},
+{
+"id": "err-key",
+"lang": "general",
+"kind": "error",
+"title": "Missing key",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the map has no entry with that key.\n**Fix:** use a safe lookup with a default (`d.get(k, default)`, `map.get(k)`), or check membership first.",
+"match": [
+"keyerror",
+"key not found",
+"no such key"
+]
+},
+{
+"id": "err-import",
+"lang": "general",
+"kind": "error",
+"title": "Cannot import / find module",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the module is not installed or the path is wrong.\n**Fix:** install it (`pip install name`, `npm install name`, `cargo add name`) or fix the relative path (`./file`).",
+"match": [
+"modulenotfound",
+"no module named",
+"cannot find module",
+"cannot find package",
+"unresolved import",
+"could not resolve",
+"cannot resolve",
+"not found: module"
+]
+},
+{
+"id": "err-file",
+"lang": "general",
+"kind": "error",
+"title": "File not found / permission",
+"order": 0,
+"level": 1,
+"tags": "",
+"body": "**Why:** the path does not exist from where the program runs, or the user may not read/write it.\n**Fix:** print the working directory and use an absolute path, or open the folder that contains the file in Excalibur and run from there.",
+"match": [
+"filenotfound",
+"no such file",
+"enoent",
+"permission denied",
+"eacces",
+"cannot open"
+]
+},
+{
+"id": "err-indent",
+"lang": "python",
+"kind": "error",
+"title": "Indentation",
+"order": 0,
+"level": 1,
+"tags": "python",
+"body": "**Why:** Python uses indentation as structure. A block (after `:`) must be indented, and all lines in it by the same amount.\n**Fix:** use 4 spaces everywhere; do not mix tabs and spaces.",
+"match": [
+"indentation",
+"unindent",
+"unexpected indent",
+"expected an indented"
+]
+},
+{
+"id": "err-py-assign",
+"lang": "python",
+"kind": "error",
+"title": "Use before assignment",
+"order": 0,
+"level": 1,
+"tags": "python",
+"body": "**Why:** the name is assigned later in the same function, so Python treats it as local — and it has no value yet at this line.\n**Fix:** assign it before the line that reads it, or pass it in.",
+"match": [
+"unboundlocalerror",
+"referenced before assignment",
+"used before it is assigned",
+"use-before"
+]
+},
+{
+"id": "err-py-eq",
+"lang": "python",
+"kind": "error",
+"title": "= vs ==",
+"order": 0,
+"level": 1,
+"tags": "python",
+"body": "**Why:** `=` stores a value; `==` compares two values. Inside `if`/`while` you almost always want `==`.\n**Fix:** apply the suggestion to switch to `==`.",
+"match": [
+"expression cannot contain assignment",
+"did you mean ==",
+"is a single"
+]
+},
+{
+"id": "err-js-undef",
+"lang": "javascript",
+"kind": "error",
+"title": "Cannot read properties of undefined",
+"order": 0,
+"level": 1,
+"tags": "javascript",
+"body": "**Why:** you used `.something` on a value that is `undefined`, or called something that is not a function — often an object that has not loaded yet or a misspelled property.\n**Fix:** use optional chaining (`user?.name`), check the value first, and confirm the property name.",
+"match": [
+"cannot read properties",
+"is not a function",
+"is not defined",
+"undefined"
+]
+},
+{
+"id": "err-js-strict",
+"lang": "javascript",
+"kind": "error",
+"title": "== vs ===",
+"order": 0,
+"level": 1,
+"tags": "javascript",
+"body": "**Why:** `==` converts types before comparing (`'1' == 1` is true); `===` does not.\n**Fix:** use `===` unless you really want conversion.",
+"match": [
+"===",
+"strict equality"
+]
+},
+{
+"id": "err-rs-moved",
+"lang": "rust",
+"kind": "error",
+"title": "Value moved",
+"order": 0,
+"level": 1,
+"tags": "rust",
+"body": "**Why:** Rust gives a value to *one* owner. Passing it to a function or assigning it to another variable moves it, so the original can no longer be used.\n**Fix:** borrow instead (`&value`), `.clone()` if a copy is fine, or restructure so the last use is the move.",
+"match": [
+"use of moved value",
+"borrow of moved",
+"e0382",
+"moved"
+]
+},
+{
+"id": "err-rs-borrow",
+"lang": "rust",
+"kind": "error",
+"title": "Borrowing conflict",
+"order": 0,
+"level": 1,
+"tags": "rust",
+"body": "**Why:** you may have many readers **or** one writer at a time. Either two `&mut` overlap, a reader and writer overlap, or you are changing something not declared `mut`.\n**Fix:** end the first borrow before starting the next (use a smaller scope), or declare it `let mut`.",
+"match": [
+"cannot borrow",
+"e0499",
+"e0502",
+"e0596",
+"mutable more than once",
+"immutable"
+]
+},
+{
+"id": "err-rs-lifetime",
+"lang": "rust",
+"kind": "error",
+"title": "Lifetime problem",
+"order": 0,
+"level": 1,
+"tags": "rust",
+"body": "**Why:** a reference might outlive the data it points to.\n**Fix:** return an owned value (`String` instead of `&str`), or add a lifetime parameter linking inputs and output: `fn f<'a>(x: &'a str) -> &'a str`.",
+"match": [
+"lifetime",
+"e0106",
+"e0597",
+"does not live long enough",
+"missing lifetime"
+]
+},
+{
+"id": "err-rs-trait",
+"lang": "rust",
+"kind": "error",
+"title": "Trait not satisfied",
+"order": 0,
+"level": 1,
+"tags": "rust",
+"body": "**Why:** the type does not implement a trait the code requires (for example `Display` to print with `{}`).\n**Fix:** use `{:?}` with `#[derive(Debug)]`, implement the trait, or convert to a type that has it.",
+"match": [
+"trait bound",
+"e0277",
+"doesn't implement",
+"not implemented for"
+]
+},
+{
+"id": "err-java-semicolon",
+"lang": "java",
+"kind": "error",
+"title": "Missing semicolon",
+"order": 0,
+"level": 1,
+"tags": "java",
+"body": "**Why:** statements in Java end with `;`.\n**Fix:** add it at the end of the line before the marked spot.",
+"match": [
+"';' expected",
+"; expected"
+]
+},
+{
+"id": "err-java-symbol",
+"lang": "java",
+"kind": "error",
+"title": "Cannot find symbol",
+"order": 0,
+"level": 1,
+"tags": "java",
+"body": "**Why:** the compiler does not know this variable, method or class — misspelled, not imported, or out of scope.\n**Fix:** check spelling and capitalisation (Java is case-sensitive) and add the `import`.",
+"match": [
+"cannot find symbol"
+]
+},
+{
+"id": "err-c-undeclared",
+"lang": "cpp",
+"kind": "error",
+"title": "Undeclared identifier",
+"order": 0,
+"level": 1,
+"tags": "cpp",
+"body": "**Why:** the name is used before it is declared, or its header is not included.\n**Fix:** declare it first, or `#include` the header that provides it (`<iostream>`, `<vector>`, `<string>`).",
+"match": [
+"was not declared",
+"undeclared identifier",
+"use of undeclared",
+"not declared in this scope"
+]
+},
+{
+"id": "err-go-unused",
+"lang": "go",
+"kind": "error",
+"title": "Declared and not used",
+"order": 0,
+"level": 1,
+"tags": "go",
+"body": "**Why:** Go refuses to compile with unused variables or imports.\n**Fix:** use the value, remove it, or assign it to `_` to discard it.",
+"match": [
+"declared and not used",
+"imported and not used"
+]
+}
+]

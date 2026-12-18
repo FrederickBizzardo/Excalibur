@@ -1,5 +1,8 @@
+mod assistant;
+mod docs;
 mod fs;
 mod git;
+mod lint;
 mod runner;
 mod terminal;
 
@@ -26,6 +29,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     {
         let app_menu = SubmenuBuilder::new(app, "Excalibur")
             .about(None)
+            .item(&item(app, "check-updates", "Check for Updates…", None)?)
             .separator()
             .hide()
             .hide_others()
@@ -107,6 +111,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 pub fn run() {
+    // A panic in a background thread must never vanish silently: say where it happened.
+    std::panic::set_hook(Box::new(|info| {
+        let place = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_else(|| "unknown panic".into());
+        eprintln!("[Excalibur] internal error at {}: {}", place, msg);
+    }));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(terminal::PtyState::default())
@@ -121,6 +132,17 @@ pub fn run() {
             terminal::pty_resize,
             terminal::pty_kill,
             runner::run_prepare,
+            runner::tools_status,
+            lint::lint_run,
+            assistant::ai_ask,
+            assistant::ai_learn,
+            assistant::ai_lesson,
+            assistant::ai_search,
+            assistant::ai_why,
+            assistant::ai_outline,
+            docs::doc_fetch,
+            docs::open_url,
+            docs::update_check,
             fs::fs_read_dir,
             fs::fs_read_file,
             fs::fs_write_file,

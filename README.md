@@ -1,7 +1,60 @@
 # Excalibur
 Minimalistic and distraction free - Code Editor
 
+<p align="center">
+  <img src="docs/screenshots/editor.png" alt="Excalibur: a Python file with an error underlined and a one-click fix card" width="860">
+</p>
+
 Still in development...More to come.
+
+Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) (Rust) and the [Monaco](https://microsoft.github.io/monaco-editor/) editor engine. It keeps the screen quiet and puts the help where you are already looking: under the code, next to the cursor, or one click away in a side panel. Tauri lets it target macOS, Windows and Linux (so far it has been built and tested on macOS), and nothing you write leaves your machine.
+
+### What it does today
+
+**Errors you can act on.** Problems are underlined as you type, explained in plain language on hover, and most come with a one-click fix and a preview of the result. Python is analysed with a scope-aware engine written for Excalibur (undefined names, use-before-assign, wrong argument counts, unreachable code and more). Java, C/C++ and Rust use the real compiler when it is installed, and the other languages use their own parser or a built-in bracket and quote checker. Crashes from the terminal are mapped back onto the line that caused them.
+
+**Suggestions that explain themselves.** The offline engine behind Excalibur (written in Rust, bundled in the app) is part of the editor rather than a chat window: hovering an error shows what went wrong, *why* it happens, and a one-click fix; the fix card pops up beside the cursor with a short reason; completions include the functions you defined with their parameters; and signature help, go to definition, find references, rename, outline and format work in every language. It is a retrieval and code-analysis engine, not a large language model, so it is strongest where it ships knowledge and says so when it does not know.
+
+**Learn panel.** The button next to Run and Terminal (or `⇧⌘L` / `Ctrl+Shift+L`) opens a panel on the right that follows the language or framework you are editing. It lists real documentation from the official sources (the Rust Book, MDN, the Python tutorial, the TypeScript handbook, React and Vue docs and more) that you can read inside Excalibur with colourised code, plus links to the official sites for around 80 languages and frameworks, plus built-in offline lessons and recipes. Reading official pages needs an internet connection; everything else works offline.
+
+<p align="center">
+  <img src="docs/screenshots/lesson.png" alt="The Learn panel showing the Rust Book inside Excalibur" width="49%">
+  <img src="docs/screenshots/learn.png" alt="The Learn panel listing official docs and lessons for Python" width="49%">
+</p>
+
+**Languages and frameworks.** Around 80 languages with syntax highlighting, brackets and quotes that close the way you expect, auto-closing tags, and completions. The language button shows the extension the file will use (`Python .py`), and picking a framework switches it (`React .jsx`, `Vue .vue`, `Svelte .svelte`, `Terraform .tf`). A search box in the language list finds any of them.
+
+<p align="center">
+  <img src="docs/screenshots/frameworks.png" alt="The language picker listing installed frameworks with their file extensions" width="49%">
+  <img src="docs/screenshots/languages.png" alt="Searching the language list" width="49%">
+</p>
+
+**Store.** Install IntelliSense packs for frameworks and tools (React, Next.js, Vue, Angular, Flask, Django, Laravel, Rails, Gin, Spring Boot, Flutter, Docker, Kubernetes, Terraform and many more, each with its own logo) and switch editor extensions on and off.
+
+<p align="center">
+  <img src="docs/screenshots/store.png" alt="The Store tab listing installable framework packs" width="40%">
+</p>
+
+**Everything else you need to stay in the editor.** A file explorer with drag and drop and per-type icons, a real terminal (xterm.js on a native PTY), a Git panel (status, stage, commit, push, pull, branches, init), a Run button that checks your toolchain first and tells you what to install if something is missing, Spotlight (dim everything except the block you are in), and Insight (size and complexity above each function).
+
+**Updates.** Excalibur checks the project's GitHub releases once a day (and from the Excalibur menu, *Check for Updates…*) and tells you when a newer version is available. Installing is manual for now: download it from the releases page.
+
+### Roadmap
+
+- Smarter completions that learn from the project you have open.
+- More languages with real compiler-backed diagnostics, and more of the Learn library.
+- Debugger integration, a settings screen, and user themes.
+- Signed installers for macOS, Windows and Linux.
+
+Excalibur is young, so expect rough edges.
+
+## Open source and contributing
+
+Excalibur is free and open source under the [MIT License](LICENSE). Everyone is welcome to use it, learn from it, fork it and make it better.
+
+- **Fork it:** [fork the repository](https://github.com/FrederickBizzardo/Excalibur/fork) to make your own version or to work on a change.
+- **Contribute:** create a branch, make your change, run the checks (`cd src-tauri && cargo test`) and open a pull request describing what you changed and why. Small, focused pull requests are the easiest to review. New languages, framework packs for the Store, lessons for the Learn panel and fixes are all appreciated.
+- **Report a bug or suggest an idea:** [open an issue](https://github.com/FrederickBizzardo/Excalibur/issues/new) if something is broken or missing. Please include your operating system, what you did, what you expected and what happened (a screenshot helps).
 
 ## Development
 
@@ -24,3 +77,9 @@ bun run css      # rebuild Tailwind CSS
 | ⌘/Ctrl + W | Close tab |
 | ⌘/Ctrl + B | Toggle explorer |
 | ⌘/Ctrl + J | Toggle terminal |
+| ⇧⌘/Ctrl+Shift + L | Toggle the Learn panel |
+| F5 | Run the current file |
+
+## License
+
+MIT

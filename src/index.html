@@ -40,11 +40,14 @@
     <script>
       (function () {
         const KEY = 'ex.recent';
-        const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (_) { return []; } };
+        const read = () => EX.recent.read();
         const open = (dir, ev) => {
-          const list = [dir, ...read().filter((d) => d !== dir)].slice(0, 6);
-          try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (_) {}
+          EX.recent.push(dir, 'folder');
           EX.navigate('textEditor.html?folder=' + encodeURIComponent(dir), ev);
+        };
+        const openPath = (item, ev) => {
+          if (item.kind === 'file') { EX.recent.push(item.path, 'file'); EX.navigate('textEditor.html?file=' + encodeURIComponent(item.path), ev); }
+          else open(item.path, ev);
         };
 
         const center = () => ({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
@@ -52,7 +55,7 @@
         const openFile = async (ev) => {
           try {
             const f = await window.__TAURI__.dialog.open({ multiple: false, directory: false });
-            if (f) EX.navigate('textEditor.html?file=' + encodeURIComponent(f), ev);
+            if (f) { EX.recent.push(f, 'file'); EX.navigate('textEditor.html?file=' + encodeURIComponent(f), ev); }
           } catch (err) { EX.toast('Could not open the file picker', 'error'); }
         };
         const openFolder = async (ev) => {
@@ -77,19 +80,21 @@
           else if (id === 'open-file') openFile(center());
           else if (id === 'open-folder') openFolder(center());
           else if (id === 'git-clone') clone(center());
+          else if (id === 'check-updates') EX.checkUpdates(true);
         });
 
         const recent = read();
         if (recent.length) {
           document.getElementById('recentBox').style.display = '';
           const ul = document.getElementById('recent');
-          recent.forEach((dir, i) => {
+          recent.forEach((item, i) => {
+            const dir = item.path;
             const li = EX.el('li', 'select-none p-new1');
             li.setAttribute('data-reveal', '');
             li.style.setProperty('--d', 1060 + i * 70);
-            const b = EX.el('button', 'menu-link', EX.esc(EX.path.basename(dir)) + ' <span class="sub">' + EX.esc(dir) + '</span> <span class="arrow">→</span>');
+            const b = EX.el('button', 'menu-link', EX.esc(EX.path.basename(dir)) + ' <span class="sub">' + (item.kind === 'file' ? 'file · ' : '') + EX.esc(dir) + '</span> <span class="arrow">→</span>');
             b.dataset.magnetic = '';
-            b.addEventListener('click', (e) => open(dir, e));
+            b.addEventListener('click', (e) => openPath(item, e));
             li.appendChild(b);
             ul.appendChild(li);
           });
