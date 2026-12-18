@@ -78,13 +78,18 @@ pub fn tw_scratch(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn lsp_start(app: AppHandle, id: String) -> Result<(), String> {
-    let script = entry(&app)?;
-    if !script.exists() { return Err("The Tailwind language server is not installed".into()); }
-    let (node, env) = crate::runner::locate("node").ok_or("Node.js was not found")?;
-    let mut child = Command::new(node)
-        .arg(&script).arg("--stdio")
-        .env("PATH", env)
+pub fn lsp_start(app: AppHandle, id: String, server: Option<String>, cwd: Option<String>) -> Result<(), String> {
+    let mut cmd = match server.as_deref() {
+        None | Some("tailwind") => {
+            let script = entry(&app)?;
+            if !script.exists() { return Err("The Tailwind language server is not installed".into()); }
+            let (node, env) = crate::runner::locate("node").ok_or("Node.js was not found")?;
+            let mut c = Command::new(node); c.arg(&script).arg("--stdio").env("PATH", env); c
+        }
+        Some(name) => general_command(&app, name)?,
+    };
+    if let Some(d) = cwd.as_deref() { if std::path::Path::new(d).is_dir() { cmd.current_dir(d); } }
+    let mut child = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not start the language server: {}", e))?;
     let stdin = child.stdin.take().ok_or("no stdin")?;
@@ -126,4 +131,96 @@ pub fn lsp_send(id: String, message: String) -> Result<(), String> {
 #[tauri::command]
 pub fn lsp_stop(id: String) {
     if let Ok(mut g) = SERVERS.lock() { if let Some((mut c, _)) = g.as_mut().and_then(|m| m.remove(&id)) { let _ = c.kill(); } }
+}
+
+
+/* ------------------------------------------------------------------ general language servers */
+
+/// How a language server is found, installed and started.
+struct Spec {
+    id: &'static str,
+    label: &'static str,
+    /// npm packages that make it up (empty for servers that are plain programs)
+    npm: &'static [&'static str],
+    /// script inside the npm install, started with Node.js
+    script: &'static str,
+    /// program looked up on PATH (and a few usual places) for non-npm servers
+    program: &'static str,
+    args: &'static [&'static str],
+    /// the command that installs a non-npm server, run through the user's toolchain
+    install: &'static [&'static str],
+    needs: &'static str,
+}
+
+const SPECS: &[Spec] = &[
+    Spec { id: "typescript", label: "TypeScript language server", npm: &["typescript-language-server", "typescript@5"], script: "node_modules/typescript-language-server/lib/cli.mjs", program: "", args: &["--stdio"], install: &[], needs: "node" },
+    Spec { id: "pyright", label: "Pyright (Python)", npm: &["pyright"], script: "node_modules/pyright/langserver.index.js", program: "", args: &["--stdio"], install: &[], needs: "node" },
+    Spec { id: "intelephense", label: "Intelephense (PHP)", npm: &["intelephense"], script: "node_modules/intelephense/lib/intelephense.js", program: "", args: &["--stdio"], install: &[], needs: "node" },
+    Spec { id: "rust-analyzer", label: "rust-analyzer", npm: &[], script: "", program: "rust-analyzer", args: &[], install: &["rustup", "component", "add", "rust-analyzer"], needs: "rustup" },
+    Spec { id: "gopls", label: "gopls (Go)", npm: &[], script: "", program: "gopls", args: &[], install: &["go", "install", "golang.org/x/tools/gopls@latest"], needs: "go" },
+    Spec { id: "clangd", label: "clangd (C/C++)", npm: &[], script: "", program: "clangd", args: &[], install: &[], needs: "" },
+    Spec { id: "solargraph", label: "Solargraph (Ruby)", npm: &[], script: "", program: "solargraph", args: &["stdio"], install: &["gem", "install", "solargraph"], needs: "gem" },
+];
+
+fn spec(id: &str) -> Result<&'static Spec, String> { SPECS.iter().find(|s| s.id == id).ok_or_else(|| format!("Unknown language server: {}", id)) }
+
+fn ls_home(app: &AppHandle, id: &str) -> Result<PathBuf, String> { Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("ls").join(id)) }
+
+fn find_program(name: &str) -> Option<PathBuf> {
+    if let Some((p, _)) = crate::runner::locate(name) { return Some(p); }
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    for d in [".cargo/bin", "go/bin", ".local/bin", ".gem/ruby/bin"] { let p = home.join(d).join(name); if p.exists() { return Some(p); } }
+    None
+}
+
+fn general_command(app: &AppHandle, id: &str) -> Result<Command, String> {
+    let sp = spec(id)?;
+    if !sp.npm.is_empty() {
+        let script = ls_home(app, id)?.join(sp.script);
+        if !script.exists() { return Err(format!("{} is not installed", sp.label)); }
+        let (node, env) = crate::runner::locate("node").ok_or("Node.js was not found")?;
+        let mut c = Command::new(node); c.arg(&script).args(sp.args).env("PATH", env); Ok(c)
+    } else {
+        let prog = find_program(sp.program).ok_or_else(|| format!("{} is not installed", sp.label))?;
+        let mut c = Command::new(prog);
+        c.args(sp.args);
+        if let Some((_, env)) = crate::runner::locate("node").or_else(|| crate::runner::locate("cargo")).or_else(|| crate::runner::locate("go")) { c.env("PATH", env); }
+        Ok(c)
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct LsInfo { pub id: String, pub label: String, pub installed: bool, pub can_install: bool, pub needs: String, pub missing_tool: bool }
+
+#[tauri::command]
+pub fn ls_status(app: AppHandle, id: String) -> Result<LsInfo, String> {
+    let sp = spec(&id)?;
+    let installed = if !sp.npm.is_empty() { ls_home(&app, &id)?.join(sp.script).exists() } else { find_program(sp.program).is_some() };
+    let have_tool = match sp.needs { "" => true, "node" => crate::runner::locate("node").is_some() && crate::runner::locate("npm").is_some(), t => find_program(t).is_some() };
+    Ok(LsInfo { id, label: sp.label.into(), installed, can_install: !installed && have_tool && (!sp.npm.is_empty() || !sp.install.is_empty()), needs: sp.needs.into(), missing_tool: !installed && !have_tool })
+}
+
+#[tauri::command]
+pub async fn ls_install(app: AppHandle, id: String) -> Result<String, String> {
+    let sp = spec(&id)?;
+    let dir = ls_home(&app, &id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        if !sp.npm.is_empty() {
+            let (npm, env) = crate::runner::locate("npm").ok_or("npm was not found (it comes with Node.js).")?;
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let d = dir.to_string_lossy().to_string();
+            let mut args: Vec<&str> = vec!["install", "--prefix", &d];
+            args.extend_from_slice(sp.npm);
+            args.extend_from_slice(&["--no-audit", "--no-fund", "--loglevel", "error"]);
+            let (ok, out) = crate::runner::run_tool(&npm, &args, &env, Duration::from_secs(300)).ok_or("npm could not be started or took too long")?;
+            if !ok { return Err(format!("npm could not download {}: {}", sp.label, out.lines().last().unwrap_or("unknown error").trim())); }
+        } else {
+            if sp.install.is_empty() { return Err(format!("{} has to be installed with your system's tools", sp.label)); }
+            let tool = find_program(sp.install[0]).ok_or_else(|| format!("{} is needed to install {}", sp.install[0], sp.label))?;
+            let env = crate::runner::locate(sp.needs).map(|(_, e)| e).unwrap_or_default();
+            let (ok, out) = crate::runner::run_tool(&tool, &sp.install[1..], &env, Duration::from_secs(600)).ok_or("the installer could not be started or took too long")?;
+            if !ok { return Err(format!("Installing {} failed: {}", sp.label, out.lines().last().unwrap_or("unknown error").trim())); }
+        }
+        Ok(sp.label.to_string())
+    }).await.map_err(|e| e.to_string())?
 }

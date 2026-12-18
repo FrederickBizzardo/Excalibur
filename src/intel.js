@@ -531,7 +531,8 @@
     }
 
     async function fixesFor(model, m) {
-      const all = [...backendFixes(model, m), ...(await tsFixes(model, m)), ...heuristicFixes(model, m)];
+      const extra = []; for (const h of EX.extraFixes || []) { try { extra.push(...(await h(model, m, edit, Range))); } catch (_) {} }
+      const all = [...backendFixes(model, m), ...extra, ...(await tsFixes(model, m)), ...heuristicFixes(model, m)];
       const seen = new Set();
       return all.filter((f) => { const k = JSON.stringify(f.edits.map((e) => [e.range.toString(), e.text])); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
     }

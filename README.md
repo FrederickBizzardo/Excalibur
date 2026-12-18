@@ -7,6 +7,9 @@ Minimalistic and distraction free - Code Editor
   <img src="docs/screenshots/editor.png" alt="Excalibur: a Python file with an error underlined and a one-click fix card" width="860">
 </p>
 
+> ### ⚠️ Python is the language that works today
+> **Excalibur is built and tested for Python first.** Python gets the full experience: the scope-aware error engine, one-click fixes, hover docs, Run, and completions drawn from the packages you have installed. Other languages already get syntax highlighting, completions and hover docs, and several (Java, C/C++, Rust, JavaScript/TypeScript) have real diagnostics, but their support is **not yet at the same depth**. **I am working on making every language work as well as Python does.** Expect rough edges outside Python, and please open an issue when you find one.
+
 Still in development...More to come.
 
 Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) (Rust) and the [Monaco](https://microsoft.github.io/monaco-editor/) editor engine. It keeps the screen quiet and puts the help where you are already looking: under the code, next to the cursor, or one click away in a side panel. Tauri lets it target macOS, Windows and Linux (so far it has been built and tested on macOS), and nothing you write leaves your machine.
@@ -31,6 +34,8 @@ Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) 
   <img src="docs/screenshots/languages.png" alt="Searching the language list" width="49%">
 </p>
 
+**Real language servers, so installed libraries have IntelliSense.** Like VS Code, Excalibur starts the language server for the file you are editing, inside your project, so every library installed there is understood, with its types, props, signatures and docs (for example `animate`, `whileHover` and the other props of `<motion.div>` come from the installed `framer-motion`). It uses `typescript-language-server` for JavaScript, TypeScript, JSX and TSX (your project's own TypeScript when it has one), Pyright for Python (following your `.venv`), rust-analyzer for Rust, gopls for Go, clangd for C/C++, Solargraph for Ruby and Intelephense for PHP. Missing servers are installed for you with your own tools (npm, rustup, go, gem) and are kept in the app's data folder; set `localStorage['ex.ls.auto']` to `0` to turn that off. If a server cannot run (for example Node.js is not installed), the built-in completions still work. Go-to-definition opens the target file in a tab. Servers other than Tailwind's are used for completions, hover, signatures and definitions; Excalibur keeps its own error analysis.
+
 **Store.** Install IntelliSense packs for frameworks and tools (React, Next.js, Vue, Angular, Flask, Django, Laravel, Rails, Gin, Spring Boot, Flutter, Docker, Kubernetes, Terraform and many more, each with its own logo) and switch editor extensions on and off.
 
 <p align="center">
@@ -45,6 +50,8 @@ Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) 
 
 ### Roadmap
 
+- **Bring every language up to the level Python is at today** (error analysis, one-click fixes, package-aware completions).
+
 - Smarter completions that learn from the project you have open.
 - More languages with real compiler-backed diagnostics, and more of the Learn library.
 - Debugger integration, a settings screen, and user themes.
@@ -54,7 +61,7 @@ Excalibur is young, so expect rough edges.
 
 ## Install (macOS)
 
-1. Download `Excalibur_0.0.4_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
+1. Download `Excalibur_0.0.5_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
 2. The first time, **right-click** Excalibur in Applications and choose **Open**, then **Open** again. If macOS still refuses, open **System Settings → Privacy & Security** and press **Open Anyway** next to Excalibur.
 
 ### "Excalibur is damaged and can't be opened"
@@ -68,7 +75,7 @@ xattr -dr com.apple.quarantine /Applications/Excalibur.app
 That command only removes the download flag. It does not change the app, so nothing is broken or corrupted by it. Then open Excalibur normally. Tips to keep it safe:
 
 - Run the command only on the app you copied into **Applications** (not on the `.dmg`), and only if you downloaded it from this repository's Releases page.
-- Check the download first if you like: `shasum -a 256 Excalibur_0.0.4_aarch64.dmg` should print the checksum listed in the release notes.
+- Check the download first if you like: `shasum -a 256 Excalibur_0.0.5_aarch64.dmg` should print the checksum listed in the release notes.
 - Do not move, rename or edit files inside the app, and copy it with Finder (drag and drop). If it still does not open, delete it and download again.
 - To confirm the app is intact: `codesign --verify --deep --strict /Applications/Excalibur.app` prints nothing when it is fine.
 

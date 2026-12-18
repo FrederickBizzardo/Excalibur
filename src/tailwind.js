@@ -249,15 +249,36 @@ mix-blend-multiply:mix-blend-mode: multiply; mix-blend-screen:mix-blend-mode: sc
   function openModel(model) {
     if (!lsReady || docs.has(model.uri.toString()) || !LSP_LANG[model.getLanguageId()] && !/\.(jsx|tsx|vue|svelte)$/.test(model.uri.path)) return;
     const d = docUri(model); if (!d) return;
-    const entry = { uri: d.uri, version: 1, lang: d.languageId };
+    const entry = { uri: d.uri, version: 1, lang: d.languageId, model };
     docs.set(model.uri.toString(), entry);
     notify('textDocument/didOpen', { textDocument: { uri: d.uri, languageId: d.languageId, version: 1, text: model.getValue() } });
     model.onDidChangeContent(() => { entry.version++; notify('textDocument/didChange', { textDocument: { uri: d.uri, version: entry.version }, contentChanges: [{ text: model.getValue() }] }); });
-    model.onWillDispose(() => { docs.delete(model.uri.toString()); notify('textDocument/didClose', { textDocument: { uri: d.uri } }); });
-    model.onDidChangeLanguage(() => { /* reopen under the new language */ notify('textDocument/didClose', { textDocument: { uri: d.uri } }); docs.delete(model.uri.toString()); openModel(model); });
+    model.onWillDispose(() => { diags.delete(d.uri); docs.delete(model.uri.toString()); notify('textDocument/didClose', { textDocument: { uri: d.uri } }); });
+    model.onDidChangeLanguage(() => { /* reopen under the new language */ notify('textDocument/didClose', { textDocument: { uri: d.uri } }); clearMarkers(entry); docs.delete(model.uri.toString()); openModel(model); });
   }
-  const cfg = () => ({ tailwindCSS: { includeLanguages: {}, classAttributes: ['class', 'className', 'ngClass', 'class:list'], classFunctions: ['clsx', 'cn', 'cva', 'tw', 'twMerge'], validate: true, emmetCompletions: false, experimental: { classRegex: [] }, lint: { cssConflict: 'warning', invalidApply: 'error', invalidScreen: 'error', invalidVariant: 'error', invalidConfigPath: 'error', invalidTailwindDirective: 'error', recommendedVariantOrder: 'warning' }, colorDecorators: true, hovers: true, suggestions: true, codeActions: true, rootFontSize: 16, showPixelEquivalents: true }, editor: { tabSize: 2 } });
+  const cfg = () => ({ tailwindCSS: { files: { exclude: ['**/.git/**', '**/node_modules/**', '**/.hg/**', '**/.svn/**'] }, inspectPort: null, includeLanguages: {}, classAttributes: ['class', 'className', 'ngClass', 'class:list'], classFunctions: ['clsx', 'cn', 'cva', 'tw', 'twMerge'], validate: true, emmetCompletions: false, experimental: { classRegex: [], configFile: null }, lint: { cssConflict: 'warning', invalidApply: 'error', invalidScreen: 'error', invalidVariant: 'error', invalidConfigPath: 'error', invalidTailwindDirective: 'error', recommendedVariantOrder: 'warning' }, colorDecorators: true, hovers: true, suggestions: true, codeActions: true, rootFontSize: 16, showPixelEquivalents: true }, editor: { tabSize: 2 } });
+  // diagnostics from the official server (class conflicts, invalid @apply / variants / config paths, variant order)
+  const diags = new Map(); // document uri -> raw LSP diagnostics
+  const OWNER = 'tailwindcss';
+  function paintMarkers(entry) {
+    if (!entry || !entry.model || entry.model.isDisposed()) return;
+    const monaco = window.monaco, S = monaco.MarkerSeverity;
+    const list = diags.get(entry.uri) || [];
+    monaco.editor.setModelMarkers(entry.model, OWNER, list.map((d) => ({
+      severity: d.severity === 1 ? S.Error : d.severity === 3 ? S.Info : d.severity === 4 ? S.Hint : S.Warning,
+      message: d.message, source: 'Tailwind CSS', code: d.code != null ? String(d.code) : undefined,
+      startLineNumber: d.range.start.line + 1, startColumn: d.range.start.character + 1, endLineNumber: d.range.end.line + 1, endColumn: d.range.end.character + 1,
+    })));
+  }
+  function clearMarkers(entry) { diags.delete(entry.uri); if (entry.model && !entry.model.isDisposed() && window.monaco) window.monaco.editor.setModelMarkers(entry.model, OWNER, []); }
+  function clearAllMarkers() { docs.forEach(clearMarkers); }
+  function entryFor(uri) { for (const e of docs.values()) if (e.uri === uri) return e; return null; }
   function onMessage(m) {
+    if (m.method === 'textDocument/publishDiagnostics' && m.params) {
+      const e = entryFor(m.params.uri);
+      if (e) { diags.set(e.uri, m.params.diagnostics || []); paintMarkers(e); }
+      return;
+    }
     if (m.id !== undefined && m.method) { // request from the server
       let result = null;
       if (m.method === 'workspace/configuration') result = (m.params.items || []).map((i) => (i.section === 'tailwindCSS' ? cfg().tailwindCSS : i.section === 'editor' ? cfg().editor : null));
@@ -273,18 +294,18 @@ mix-blend-multiply:mix-blend-mode: multiply; mix-blend-screen:mix-blend-mode: sc
       ws = EX.root || (await EX.invoke('tw_scratch', {}, { quiet: true }));
       const ev = window.__TAURI__.event;
       unlisten.push(await ev.listen('lsp-message', (e) => { if (e.payload.id === SID) { try { onMessage(JSON.parse(e.payload.data)); } catch (_) {} } }));
-      unlisten.push(await ev.listen('lsp-exit', (e) => { if (e.payload === SID) { lsReady = false; docs.clear(); } }));
+      unlisten.push(await ev.listen('lsp-exit', (e) => { if (e.payload === SID) { clearAllMarkers(); lsReady = false; docs.clear(); } }));
       await EX.invoke('lsp_start', { id: SID }, { quiet: true });
       const root = 'file://' + encodeURI(ws);
       serverInfo = await rpc('initialize', { processId: null, clientInfo: { name: 'Excalibur' }, rootUri: root, workspaceFolders: [{ uri: root, name: 'workspace' }],
-        capabilities: { workspace: { configuration: true, workspaceFolders: true }, textDocument: { synchronization: { didSave: false }, completion: { completionItem: { documentationFormat: ['markdown', 'plaintext'], snippetSupport: false, resolveSupport: { properties: ['documentation', 'detail'] } } }, hover: { contentFormat: ['markdown', 'plaintext'] } } } });
+        capabilities: { workspace: { configuration: true, workspaceFolders: true }, textDocument: { synchronization: { didSave: false }, completion: { completionItem: { documentationFormat: ['markdown', 'plaintext'], snippetSupport: false, resolveSupport: { properties: ['documentation', 'detail'] } } }, hover: { contentFormat: ['markdown', 'plaintext'] }, publishDiagnostics: { relatedInformation: false }, codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ['quickfix', 'refactor'] } } } } } });
       notify('initialized', {});
       lsReady = true;
       monaco_ready.then((monaco) => monaco.editor.getModels().forEach(openModel));
     })().finally(() => { starting = null; });
     return starting;
   }
-  async function stopServer() { if (!lsReady && !serverInfo) return; lsReady = false; docs.clear(); serverInfo = null; try { await EX.invoke('lsp_stop', { id: SID }, { quiet: true }); } catch (_) {} unlisten.forEach((u) => u()); unlisten = []; }
+  async function stopServer() { if (!lsReady && !serverInfo) return; clearAllMarkers(); lsReady = false; docs.clear(); serverInfo = null; try { await EX.invoke('lsp_stop', { id: SID }, { quiet: true }); } catch (_) {} unlisten.forEach((u) => u()); unlisten = []; }
   const monaco_ready = new Promise((r) => require(['vs/editor/editor.main'], () => r(window.monaco)));
   monaco_ready.then((monaco) => {
     monaco.editor.onDidCreateModel(openModel);
@@ -324,7 +345,125 @@ mix-blend-multiply:mix-blend-mode: multiply; mix-blend-screen:mix-blend-mode: sc
         },
       });
     }, null, 'tailwind lsp ' + lang));
+
+    // quick fixes from the server: "Delete 'flex'" for a conflict, the right variant order, the right config path ...
+    async function twFixes(model, m, edit, Range) {
+      if (!on() || !lsReady || m.source !== 'Tailwind CSS') return [];
+      const entry = docs.get(model.uri.toString()); if (!entry) return [];
+      const raw = (diags.get(entry.uri) || []).filter((d) => d.range.start.line + 1 === m.startLineNumber && d.range.start.character + 1 === m.startColumn && d.message === m.message);
+      EX.tailwind.lastRaw = raw.length;
+      const out = [];
+      for (const d of raw) {
+        let acts; try { acts = await rpc('textDocument/codeAction', { textDocument: { uri: entry.uri }, range: d.range, context: { diagnostics: [d], only: ['quickfix'] } }); } catch (e) { EX.tailwind.lastError = String(e); continue; }
+        EX.tailwind.lastActions = JSON.stringify(acts).slice(0, 400);
+        for (const a of acts || []) {
+          if (!a.edit) continue;
+          const te = [];
+          (a.edit.changes ? a.edit.changes[entry.uri] || [] : []).forEach((c) => te.push(c));
+          (a.edit.documentChanges || []).forEach((dc) => { if (dc.textDocument && dc.textDocument.uri === entry.uri) te.push(...dc.edits); });
+          if (!te.length) continue;
+          out.push({ title: a.title, preferred: out.length === 0, edits: te.map((t) => { const r = rangeOf(t.range); return edit(new Range(r.startLineNumber, r.startColumn, r.endLineNumber, r.endColumn), t.newText); }) });
+        }
+      }
+      return out;
+    }
+    (EX.extraFixes = EX.extraFixes || []).push(twFixes);
+
+    /* ---- cross-references: the project's own CSS (classes, @layer components, v4 @utility) and a refresh of the server when
+            tailwind.config / the CSS entry files change on disk ---- */
+    const proj = { root: null, stamp: null, byName: new Map(), files: [] };
+    async function scanProject() {
+      const root = EX.root;
+      if (!root || !on()) { proj.root = null; proj.byName = new Map(); return; }
+      let st; try { st = await EX.invoke('css_classes', { root, stampOnly: true }, { quiet: true }); } catch (_) { return; }
+      if (root === proj.root && st.stamp === proj.stamp) return;
+      const changed = root === proj.root && proj.stamp !== null;
+      let r; try { r = await EX.invoke('css_classes', { root, stampOnly: false }, { quiet: true }); } catch (_) { return; }
+      proj.root = root; proj.stamp = st.stamp; proj.files = r.files; proj.byName = new Map();
+      for (const [name, file, line, rule] of r.classes) { if (!proj.byName.has(name)) proj.byName.set(name, []); proj.byName.get(name).push({ file, line, rule }); }
+      if (changed && lsReady && r.files.length) notify('workspace/didChangeWatchedFiles', { changes: r.files.map((f) => ({ uri: 'file://' + encodeURI(f), type: 2 })) });
+    }
+    setInterval(() => EX.safe(scanProject, null, 'tailwind project scan'), 3000);
+    window.addEventListener('focus', () => EX.safe(scanProject, null, 'tailwind project scan'));
+    EX.tailwind.projectClasses = () => proj.byName.size;
+
+    const CLASS_CTX = /(?:\b(?:class|className|ngClass|class:list|:class|v-bind:class)\s*=\s*\{?\s*[`"'][^`"']*$)|(?:\b(?:clsx|cn|cva|tw|twMerge|classNames|classnames)\s*\((?:[^()`"']|\([^)]*\)|["'`][^"'`]*["'`])*["'`][^"'`]*$)|(?:@apply\s+[^;{}]*$)/;
+    const inClass = (model, p) => CLASS_CTX.test(model.getValueInRange({ startLineNumber: Math.max(1, p.lineNumber - 6), startColumn: 1, endLineNumber: p.lineNumber, endColumn: p.column }).slice(-900));
+    const tokenAt = (model, p) => {
+      const line = model.getLineContent(p.lineNumber); let a = p.column - 1, b = p.column - 1;
+      while (a > 0 && !/[\s"'`{}()<>=,]/.test(line[a - 1])) a--;
+      while (b < line.length && !/[\s"'`{}()<>=,]/.test(line[b])) b++;
+      return { text: line.slice(a, b), start: a + 1, end: b + 1 };
+    };
+    const short = (s) => { const t = String(s || ''); return t.length > 60 ? '…' + t.slice(-58) : t; };
+    const ruleDoc = (hits) => ({ value: hits.slice(0, 3).map((h) => '**Defined in your project** — `' + short(h.file) + ':' + h.line + '`\n```css\n' + h.rule + '\n```').join('\n\n') });
+
+    monaco.languages.registerCompletionItemProvider(['html', 'javascript', 'typescript', 'php', 'vue', 'svelte', 'css', 'scss', 'less', 'markdown', 'razor', 'handlebars', 'twig', 'liquid', 'pug'].map((x) => x), {
+      triggerCharacters: ['"', "'", '`', ' ', '-', '.'],
+      provideCompletionItems(model, p) {
+        if (!on() || !proj.byName.size || !inClass(model, p)) return null;
+        const line = model.getLineContent(p.lineNumber).slice(0, p.column - 1);
+        const m = /[^\s"'`:{(]*$/.exec(line); const start = p.column - m[0].length;
+        const range = new monaco.Range(p.lineNumber, start, p.lineNumber, p.column);
+        const out = [];
+        for (const [name, hits] of proj.byName) {
+          if (!name.toLowerCase().startsWith(m[0].toLowerCase().replace(/^\./, '')) && m[0].length > 0 && !name.includes(m[0])) continue;
+          out.push({ label: { label: name, description: 'your CSS' }, kind: K.Class, insertText: name, range, sortText: '0' + name,
+            detail: short(hits[0].file) + ':' + hits[0].line + (hits.length > 1 ? '  (+' + (hits.length - 1) + ' more)' : ''), documentation: ruleDoc(hits) });
+          if (out.length > 300) break;
+        }
+        return { suggestions: out };
+      },
+    });
+
+    const VARIANTS = {
+      sm: 'Screens 640px and wider', md: 'Screens 768px and wider', lg: 'Screens 1024px and wider', xl: 'Screens 1280px and wider', '2xl': 'Screens 1536px and wider',
+      hover: 'While the pointer is over it (:hover)', focus: 'When it has keyboard focus (:focus)', 'focus-visible': 'Focus shown only for keyboard users', 'focus-within': 'When it or a child has focus',
+      active: 'While it is being pressed', visited: 'Visited links', disabled: 'When it is disabled', enabled: 'When it is enabled', checked: 'When a checkbox or radio is checked', indeterminate: 'Indeterminate checkbox',
+      required: 'Required fields', optional: 'Optional fields', valid: 'Valid fields', invalid: 'Invalid fields', 'read-only': 'Read-only fields', 'placeholder-shown': 'While the placeholder is visible',
+      first: 'The first child', last: 'The last child', only: 'The only child', odd: 'Odd children', even: 'Even children', 'first-of-type': 'First of its tag', 'last-of-type': 'Last of its tag', empty: 'When it has no content',
+      before: 'The ::before pseudo-element (add content-[\'\'])', after: 'The ::after pseudo-element', placeholder: 'The placeholder text', file: 'The file input button', marker: 'List markers', selection: 'Selected text', first_letter: 'First letter', 'first-line': 'First line', backdrop: 'Dialog backdrop',
+      dark: 'In dark mode', print: 'When printing', portrait: 'Portrait orientation', landscape: 'Landscape orientation', rtl: 'Right-to-left text', ltr: 'Left-to-right text', open: 'When a <details> or <dialog> is open',
+      'motion-safe': 'Unless the user prefers reduced motion', 'motion-reduce': 'When the user prefers reduced motion', 'contrast-more': 'When the user prefers more contrast', 'forced-colors': 'In forced-colours mode',
+      '*': 'Every direct child', '**': 'Every descendant',
+    };
+    const variantDoc = (v) => {
+      if (VARIANTS[v]) return VARIANTS[v];
+      let m;
+      if ((m = /^max-(sm|md|lg|xl|2xl)$/.exec(v))) return 'Screens narrower than the ' + m[1] + ' breakpoint';
+      if ((m = /^(group|peer)(?:\/([\w-]+))?-(.+)$/.exec(v))) return 'When a ' + (m[1] === 'group' ? 'parent marked `group`' : 'previous sibling marked `peer`') + (m[2] ? ' (named ' + m[2] + ')' : '') + ' is ' + m[3].replace(/^\[|\]$/g, '') + (VARIANTS[m[3]] ? ' — ' + VARIANTS[m[3]].toLowerCase() : '');
+      if ((m = /^aria-(.+)$/.exec(v))) return 'When aria-' + m[1].replace(/[[\]]/g, '') + ' is set';
+      if ((m = /^data-(.+)$/.exec(v))) return 'When the data-' + m[1].replace(/[[\]]/g, '') + ' attribute matches';
+      if ((m = /^(min|max)-\[(.+)\]$/.exec(v))) return (m[1] === 'min' ? 'Screens at least ' : 'Screens at most ') + m[2] + ' wide';
+      if ((m = /^supports-(.+)$/.exec(v))) return 'When the browser supports ' + m[1].replace(/[[\]]/g, '');
+      if ((m = /^@(\w+)$/.exec(v))) return 'Container query: container at least the ' + m[1] + ' size';
+      if (/^\[.+\]$/.test(v)) return 'Arbitrary variant: ' + v.slice(1, -1);
+      return null;
+    };
+    monaco.languages.registerHoverProvider(['html', 'javascript', 'typescript', 'php', 'vue', 'svelte', 'css', 'scss', 'less', 'markdown', 'razor', 'handlebars', 'twig', 'liquid', 'pug'], {
+      provideHover(model, p) {
+        if (!on() || !inClass(model, p)) return null;
+        const tk = tokenAt(model, p); if (!tk.text) return null;
+        const parts = tk.text.replace(/^!/, '').split(/:(?![^[]*\])/);
+        const base = parts.pop().replace(/^!|!$/g, '').replace(/\/\d+$/, (x) => x);
+        const lines = [];
+        const vs = parts.map((v) => [v, variantDoc(v.replace(/\/[\w-]+$/, ''))]).filter((x) => x[1]);
+        if (vs.length) lines.push('**Applies only when:**\n' + vs.map(([v, d]) => '- `' + v + ':` ' + d).join('\n'));
+        const hits = proj.byName.get(base);
+        const cust = hits ? ruleDoc(hits).value : '';
+        if (!vs.length && !cust) return null;
+        if (/\/\d{1,3}$/.test(base)) lines.push('`/' + base.split('/').pop() + '` sets the colour opacity to ' + base.split('/').pop() + '%.');
+        return { range: new monaco.Range(p.lineNumber, tk.start, p.lineNumber, tk.end), contents: [{ value: lines.concat(cust ? [cust] : []).join('\n\n') }] };
+      },
+    });
   });
+  // the server works on one workspace: when another folder is opened, move it there (its config, CSS entry and node_modules decide everything)
+  let moving = false;
+  setInterval(async () => {
+    if (moving || !lsReady || !EX.root || EX.root === ws || !on()) return;
+    moving = true;
+    try { await stopServer(); await startServer(); } catch (_) {} finally { moving = false; }
+  }, 1500);
   // resume after a restart when the pack is already installed
   window.addEventListener('load', () => setTimeout(() => { if (on()) startServer().catch(() => {}); }, 2500));
 })();

@@ -1,6 +1,8 @@
 mod assistant;
 mod docs;
 mod langserver;
+mod packages;
+mod libs;
 mod updater;
 mod fs;
 mod git;
@@ -146,6 +148,18 @@ pub fn run() {
             docs::doc_fetch,
             docs::open_url,
             docs::update_check,
+            libs::rust_members,
+            libs::rust_crates,
+            libs::go_members,
+            libs::go_packages,
+            libs::ruby_members,
+            packages::pkg_scan,
+            packages::pkg_stamp,
+            packages::pkg_resolve,
+            packages::css_classes,
+            packages::py_members,
+            langserver::ls_status,
+            langserver::ls_install,
             langserver::tw_status,
             langserver::tw_install,
             langserver::tw_remove,

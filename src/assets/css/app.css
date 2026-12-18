@@ -1175,3 +1175,16 @@ html.mac .wl-top { padding-left: 96px; }
 @keyframes ex-run-flow { from { background-position-x: 0; } to { background-position-x: 220px; } }
 @keyframes ex-run-glow { 0%, 100% { box-shadow: 0 6px 16px -12px var(--lc); } 50% { box-shadow: 0 8px 22px -8px var(--lc); } }
 .run-btn[data-show="false"] { animation: none; }
+
+/* ---- suggestions and hovers stay compact: they scroll instead of growing over the editor ---- */
+.monaco-editor .suggest-widget { max-width: min(460px, 52vw) !important; max-height: min(280px, 38vh) !important; }
+.monaco-editor .suggest-widget .monaco-list { max-height: min(240px, 34vh) !important; }
+.monaco-editor .suggest-details-container, .monaco-editor .suggest-widget .details { max-width: min(380px, 38vw) !important; max-height: min(280px, 38vh) !important; }
+.monaco-editor .suggest-details { max-width: min(380px, 38vw) !important; max-height: min(280px, 38vh) !important; overflow: hidden; }
+.monaco-editor .suggest-details > .monaco-scrollable-element { max-height: min(280px, 38vh) !important; }
+.monaco-editor .suggest-details pre, .monaco-editor .suggest-details code { max-width: 100%; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.monaco-editor .suggest-details .docs { font-size: 12px; line-height: 1.5; }
+.monaco-hover { max-width: min(480px, 46vw) !important; max-height: min(260px, 36vh) !important; }
+.monaco-hover .hover-contents { max-height: min(240px, 34vh) !important; overflow-y: auto; overflow-x: hidden; }
+.monaco-hover .hover-contents pre { max-height: 140px; white-space: pre-wrap; word-break: break-word; }
+.monaco-hover .hover-contents ul { margin: 2px 0 2px 16px; padding: 0; }
