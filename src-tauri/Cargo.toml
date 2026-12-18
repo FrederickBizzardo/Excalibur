@@ -1,6 +1,6 @@
 [package]
 name = "excalibur"
-version = "0.0.5"
+version = "0.0.6"
 description = "Minimalistic and distraction free - Code Editor"
 authors = ["FrederickBizzardo"]
 license = "MIT"

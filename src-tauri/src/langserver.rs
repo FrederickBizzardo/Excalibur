@@ -86,7 +86,7 @@ pub fn lsp_start(app: AppHandle, id: String, server: Option<String>, cwd: Option
             let (node, env) = crate::runner::locate("node").ok_or("Node.js was not found")?;
             let mut c = Command::new(node); c.arg(&script).arg("--stdio").env("PATH", env); c
         }
-        Some(name) => general_command(&app, name)?,
+        Some(name) => general_command(&app, name, cwd.as_deref())?,
     };
     if let Some(d) = cwd.as_deref() { if std::path::Path::new(d).is_dir() { cmd.current_dir(d); } }
     let mut child = cmd
@@ -150,16 +150,47 @@ struct Spec {
     /// the command that installs a non-npm server, run through the user's toolchain
     install: &'static [&'static str],
     needs: &'static str,
+    /// installing changes the user's system (a package manager), so the editor asks first
+    confirm: bool,
+}
+
+const fn npm(id: &'static str, label: &'static str, pkgs: &'static [&'static str], script: &'static str, args: &'static [&'static str]) -> Spec {
+    Spec { id, label, npm: pkgs, script, program: "", args, install: &[], needs: "node", confirm: false }
+}
+const fn prog(id: &'static str, label: &'static str, program: &'static str, args: &'static [&'static str], install: &'static [&'static str], needs: &'static str, confirm: bool) -> Spec {
+    Spec { id, label, npm: &[], script: "", program, args, install, needs, confirm }
 }
 
 const SPECS: &[Spec] = &[
-    Spec { id: "typescript", label: "TypeScript language server", npm: &["typescript-language-server", "typescript@5"], script: "node_modules/typescript-language-server/lib/cli.mjs", program: "", args: &["--stdio"], install: &[], needs: "node" },
-    Spec { id: "pyright", label: "Pyright (Python)", npm: &["pyright"], script: "node_modules/pyright/langserver.index.js", program: "", args: &["--stdio"], install: &[], needs: "node" },
-    Spec { id: "intelephense", label: "Intelephense (PHP)", npm: &["intelephense"], script: "node_modules/intelephense/lib/intelephense.js", program: "", args: &["--stdio"], install: &[], needs: "node" },
-    Spec { id: "rust-analyzer", label: "rust-analyzer", npm: &[], script: "", program: "rust-analyzer", args: &[], install: &["rustup", "component", "add", "rust-analyzer"], needs: "rustup" },
-    Spec { id: "gopls", label: "gopls (Go)", npm: &[], script: "", program: "gopls", args: &[], install: &["go", "install", "golang.org/x/tools/gopls@latest"], needs: "go" },
-    Spec { id: "clangd", label: "clangd (C/C++)", npm: &[], script: "", program: "clangd", args: &[], install: &[], needs: "" },
-    Spec { id: "solargraph", label: "Solargraph (Ruby)", npm: &[], script: "", program: "solargraph", args: &["stdio"], install: &["gem", "install", "solargraph"], needs: "gem" },
+    npm("typescript", "TypeScript language server", &["typescript-language-server", "typescript@5"], "node_modules/typescript-language-server/lib/cli.mjs", &["--stdio"]),
+    npm("pyright", "Pyright (Python)", &["pyright"], "node_modules/pyright/langserver.index.js", &["--stdio"]),
+    npm("intelephense", "Intelephense (PHP)", &["intelephense"], "node_modules/intelephense/lib/intelephense.js", &["--stdio"]),
+    npm("bash", "Bash language server", &["bash-language-server"], "node_modules/bash-language-server/out/cli.js", &["start"]),
+    npm("yaml", "YAML language server", &["yaml-language-server"], "node_modules/yaml-language-server/bin/yaml-language-server", &["--stdio"]),
+    npm("dockerfile", "Dockerfile language server", &["dockerfile-language-server-nodejs"], "node_modules/dockerfile-language-server-nodejs/bin/docker-langserver", &["--stdio"]),
+    prog("rust-analyzer", "rust-analyzer", "rust-analyzer", &[], &["rustup", "component", "add", "rust-analyzer"], "rustup", false),
+    prog("gopls", "gopls (Go)", "gopls", &[], &["go", "install", "golang.org/x/tools/gopls@latest"], "go", false),
+    prog("clangd", "clangd (C/C++/Objective-C)", "clangd", &[], &[], "", false),
+    prog("solargraph", "Solargraph (Ruby)", "solargraph", &["stdio"], &["gem", "install", "solargraph"], "gem", false),
+    prog("csharp", "csharp-ls (C#)", "csharp-ls", &[], &["dotnet", "tool", "install", "--global", "csharp-ls"], "dotnet", false),
+    prog("fsharp", "FsAutoComplete (F#)", "fsautocomplete", &[], &["dotnet", "tool", "install", "--global", "fsautocomplete"], "dotnet", false),
+    prog("swift", "SourceKit-LSP (Swift)", "sourcekit-lsp", &[], &[], "", false),
+    prog("dart", "Dart analysis server", "dart", &["language-server"], &[], "", false),
+    prog("kotlin", "Kotlin language server", "kotlin-language-server", &[], &["brew", "install", "kotlin-language-server"], "brew", true),
+    prog("lua", "Lua language server", "lua-language-server", &[], &["brew", "install", "lua-language-server"], "brew", true),
+    prog("zig", "ZLS (Zig)", "zls", &[], &["brew", "install", "zls"], "brew", true),
+    prog("terraform", "terraform-ls (Terraform / HCL)", "terraform-ls", &["serve"], &["brew", "install", "hashicorp/tap/terraform-ls"], "brew", true),
+    prog("elixir", "ElixirLS", "elixir-ls", &[], &["brew", "install", "elixir-ls"], "brew", true),
+    prog("clojure", "clojure-lsp", "clojure-lsp", &[], &["brew", "install", "clojure-lsp/brew/clojure-lsp-native"], "brew", true),
+    prog("markdown", "Marksman (Markdown)", "marksman", &["server"], &["brew", "install", "marksman"], "brew", true),
+    prog("haskell", "Haskell language server", "haskell-language-server-wrapper", &["--lsp"], &[], "", false),
+    prog("ocaml", "ocaml-lsp", "ocamllsp", &[], &["opam", "install", "-y", "ocaml-lsp-server"], "opam", false),
+    prog("julia", "LanguageServer.jl (Julia)", "julia", &["--startup-file=no", "--history-file=no", "-e", "using LanguageServer; runserver()"], &["julia", "-e", "using Pkg; Pkg.add(\"LanguageServer\")"], "julia", false),
+    prog("r", "languageserver (R)", "R", &["--no-echo", "--no-restore", "-e", "languageserver::run()"], &["R", "-e", "install.packages('languageserver', repos='https://cloud.r-project.org')"], "R", false),
+    prog("scala", "Metals (Scala)", "metals", &[], &["cs", "install", "metals"], "cs", false),
+    prog("perl", "PerlNavigator", "perlnavigator", &["--stdio"], &[], "", false),
+    prog("powershell", "PowerShell Editor Services", "pwsh", &["-NoLogo", "-NoProfile", "-Command", "Import-Module PowerShellEditorServices; Start-EditorServices -Stdio"], &[], "", false),
+    prog("jdtls", "Eclipse JDT language server (Java)", "", &[], &[], "java", false),
 ];
 
 fn spec(id: &str) -> Result<&'static Spec, String> { SPECS.iter().find(|s| s.id == id).ok_or_else(|| format!("Unknown language server: {}", id)) }
@@ -169,12 +200,13 @@ fn ls_home(app: &AppHandle, id: &str) -> Result<PathBuf, String> { Ok(app.path()
 fn find_program(name: &str) -> Option<PathBuf> {
     if let Some((p, _)) = crate::runner::locate(name) { return Some(p); }
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
-    for d in [".cargo/bin", "go/bin", ".local/bin", ".gem/ruby/bin"] { let p = home.join(d).join(name); if p.exists() { return Some(p); } }
+    for d in [".cargo/bin", "go/bin", ".local/bin", ".dotnet/tools", ".ghcup/bin", ".opam/default/bin"] { let p = home.join(d).join(name); if p.exists() { return Some(p); } }
     None
 }
 
-fn general_command(app: &AppHandle, id: &str) -> Result<Command, String> {
+fn general_command(app: &AppHandle, id: &str, cwd: Option<&str>) -> Result<Command, String> {
     let sp = spec(id)?;
+    if id == "jdtls" { return jdtls_command(app, cwd); }
     if !sp.npm.is_empty() {
         let script = ls_home(app, id)?.join(sp.script);
         if !script.exists() { return Err(format!("{} is not installed", sp.label)); }
@@ -190,14 +222,61 @@ fn general_command(app: &AppHandle, id: &str) -> Result<Command, String> {
 }
 
 #[derive(serde::Serialize)]
-pub struct LsInfo { pub id: String, pub label: String, pub installed: bool, pub can_install: bool, pub needs: String, pub missing_tool: bool }
+pub struct LsInfo { pub id: String, pub label: String, pub installed: bool, pub can_install: bool, pub needs: String, pub missing_tool: bool, pub confirm: bool, pub how: String }
 
 #[tauri::command]
 pub fn ls_status(app: AppHandle, id: String) -> Result<LsInfo, String> {
     let sp = spec(&id)?;
-    let installed = if !sp.npm.is_empty() { ls_home(&app, &id)?.join(sp.script).exists() } else { find_program(sp.program).is_some() };
-    let have_tool = match sp.needs { "" => true, "node" => crate::runner::locate("node").is_some() && crate::runner::locate("npm").is_some(), t => find_program(t).is_some() };
-    Ok(LsInfo { id, label: sp.label.into(), installed, can_install: !installed && have_tool && (!sp.npm.is_empty() || !sp.install.is_empty()), needs: sp.needs.into(), missing_tool: !installed && !have_tool })
+    let (installed, have_tool, can) = if id == "jdtls" {
+        (jdtls_dir(&app)?.join("plugins").is_dir(), java_ok(), find_program("curl").is_some() && find_program("tar").is_some())
+    } else {
+        let installed = if !sp.npm.is_empty() { ls_home(&app, &id)?.join(sp.script).exists() } else { find_program(sp.program).is_some() };
+        let have_tool = match sp.needs { "" => true, "node" => crate::runner::locate("node").is_some() && crate::runner::locate("npm").is_some(), t => find_program(t).is_some() };
+        (installed, have_tool, !sp.npm.is_empty() || !sp.install.is_empty())
+    };
+    let how = if id == "jdtls" { "download from eclipse.org".to_string() } else if !sp.npm.is_empty() { format!("npm install {}", sp.npm.join(" ")) } else { sp.install.join(" ") };
+    Ok(LsInfo { id, label: sp.label.into(), installed, can_install: !installed && have_tool && can, needs: sp.needs.into(), missing_tool: !installed && !have_tool, confirm: sp.confirm, how })
+}
+
+/* ---- Java: Eclipse JDT language server, downloaded from eclipse.org and run on the user's JDK ---- */
+
+const JDTLS_URL: &str = "https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz";
+
+fn jdtls_dir(app: &AppHandle) -> Result<PathBuf, String> { ls_home(app, "jdtls") }
+
+/// A working JDK of version 17 or newer (the macOS `java` stub does not count).
+fn java_ok() -> bool {
+    let Some(j) = find_program("java") else { return false };
+    let env = crate::runner::locate("java").map(|(_, e)| e).unwrap_or_default();
+    match crate::runner::run_tool(&j, &["-version"], &env, Duration::from_secs(10)) {
+        Some((true, out)) => {
+            let v = out.split('"').nth(1).unwrap_or("");
+            let major: u32 = v.trim_start_matches("1.").split(|c: char| !c.is_ascii_digit()).next().and_then(|x| x.parse().ok()).unwrap_or(0);
+            major >= 17
+        }
+        _ => false,
+    }
+}
+
+fn jdtls_command(app: &AppHandle, cwd: Option<&str>) -> Result<Command, String> {
+    let dir = jdtls_dir(app)?;
+    if !dir.join("plugins").is_dir() { return Err("The Java language server is not installed".into()); }
+    if !java_ok() { return Err("Java 17 or newer is needed to run the Java language server".into()); }
+    let launcher = std::fs::read_dir(dir.join("plugins")).map_err(|e| e.to_string())?.flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .find(|n| n.starts_with("org.eclipse.equinox.launcher_") && n.ends_with(".jar")).ok_or("The Java language server download is incomplete")?;
+    let os = if cfg!(target_os = "macos") { "mac" } else if cfg!(target_os = "windows") { "win" } else { "linux" };
+    let arm = if cfg!(target_arch = "aarch64") && dir.join(format!("config_{}_arm", os)).is_dir() { "_arm" } else { "" };
+    let config = dir.join(format!("config_{}{}", os, arm));
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new(); cwd.unwrap_or("").hash(&mut h);
+    let data = ls_home(app, "jdtls-data")?.join(format!("{:x}", h.finish()));
+    std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
+    let (java, env) = crate::runner::locate("java").ok_or("Java was not found")?;
+    let mut c = Command::new(java);
+    c.env("PATH", env).args(["-Declipse.application=org.eclipse.jdt.ls.core.id1", "-Dosgi.bundles.defaultStartLevel=4", "-Declipse.product=org.eclipse.jdt.ls.core.product", "-Dlog.level=NONE", "-Xmx1G", "--add-modules=ALL-SYSTEM", "--add-opens", "java.base/java.util=ALL-UNNAMED", "--add-opens", "java.base/java.lang=ALL-UNNAMED", "-jar"])
+        .arg(dir.join("plugins").join(launcher)).arg("-configuration").arg(config).arg("-data").arg(data);
+    Ok(c)
 }
 
 #[tauri::command]
@@ -205,6 +284,19 @@ pub async fn ls_install(app: AppHandle, id: String) -> Result<String, String> {
     let sp = spec(&id)?;
     let dir = ls_home(&app, &id)?;
     tauri::async_runtime::spawn_blocking(move || {
+        if sp.id == "jdtls" {
+            if !java_ok() { return Err("Java 17 or newer (a JDK) is needed for Java IntelliSense. Install one (for example from adoptium.net) and try again.".into()); }
+            let curl = find_program("curl").ok_or("curl was not found")?; let tar = find_program("tar").ok_or("tar was not found")?;
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let tgz = dir.join("jdtls.tar.gz"); let (t, d) = (tgz.to_string_lossy().to_string(), dir.to_string_lossy().to_string());
+            let env = std::ffi::OsString::from(std::env::var_os("PATH").unwrap_or_default());
+            let (ok, out) = crate::runner::run_tool(&curl, &["-fsSL", "--proto", "=https", "-o", &t, JDTLS_URL], &env, Duration::from_secs(900)).ok_or("the download could not be started or took too long")?;
+            if !ok { return Err(format!("Downloading the Java language server failed: {}", out.lines().last().unwrap_or("unknown error").trim())); }
+            let (ok, out) = crate::runner::run_tool(&tar, &["-xzf", &t, "-C", &d], &env, Duration::from_secs(300)).ok_or("unpacking took too long")?;
+            let _ = std::fs::remove_file(&tgz);
+            if !ok || !dir.join("plugins").is_dir() { return Err(format!("Unpacking the Java language server failed: {}", out.lines().last().unwrap_or("unknown error").trim())); }
+            return Ok(sp.label.to_string());
+        }
         if !sp.npm.is_empty() {
             let (npm, env) = crate::runner::locate("npm").ok_or("npm was not found (it comes with Node.js).")?;
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

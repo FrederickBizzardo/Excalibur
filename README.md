@@ -34,7 +34,7 @@ Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) 
   <img src="docs/screenshots/languages.png" alt="Searching the language list" width="49%">
 </p>
 
-**Real language servers, so installed libraries have IntelliSense.** Like VS Code, Excalibur starts the language server for the file you are editing, inside your project, so every library installed there is understood, with its types, props, signatures and docs (for example `animate`, `whileHover` and the other props of `<motion.div>` come from the installed `framer-motion`). It uses `typescript-language-server` for JavaScript, TypeScript, JSX and TSX (your project's own TypeScript when it has one), Pyright for Python (following your `.venv`), rust-analyzer for Rust, gopls for Go, clangd for C/C++, Solargraph for Ruby and Intelephense for PHP. Missing servers are installed for you with your own tools (npm, rustup, go, gem) and are kept in the app's data folder; set `localStorage['ex.ls.auto']` to `0` to turn that off. If a server cannot run (for example Node.js is not installed), the built-in completions still work. Go-to-definition opens the target file in a tab. Servers other than Tailwind's are used for completions, hover, signatures and definitions; Excalibur keeps its own error analysis.
+**Real language servers, so installed libraries have IntelliSense.** Like VS Code, Excalibur starts the language server for the file you are editing, inside your project, so every library installed there is understood, with its types, props, signatures and docs (for example `animate`, `whileHover` and the other props of `<motion.div>` come from the installed `framer-motion`). It uses `typescript-language-server` for JavaScript, TypeScript, JSX and TSX (your project's own TypeScript when it has one), Pyright for Python (following your `.venv`), the Eclipse JDT language server for Java (needs a JDK 17+), Intelephense for PHP, rust-analyzer for Rust, gopls for Go, clangd for C/C++/Objective-C, Solargraph for Ruby, SourceKit-LSP for Swift, csharp-ls and FsAutoComplete for C# and F#, the Dart analysis server, and language servers for Kotlin, Lua, Zig, Terraform, Elixir, Clojure, Haskell, OCaml, Julia, R, Scala, Perl, PowerShell, shell scripts, YAML, Dockerfiles and Markdown. Missing servers are installed for you with your own tools (npm, rustup, go, gem, dotnet) and are kept in the app's data folder (servers that need a system package manager such as Homebrew ask first); set `localStorage['ex.ls.auto']` to `0` to turn that off. If a server cannot run (for example Node.js is not installed), the built-in completions still work. Go-to-definition opens the target file in a tab. Servers other than Tailwind's are used for completions, hover, signatures and definitions; Excalibur keeps its own error analysis.
 
 **Store.** Install IntelliSense packs for frameworks and tools (React, Next.js, Vue, Angular, Flask, Django, Laravel, Rails, Gin, Spring Boot, Flutter, Docker, Kubernetes, Terraform and many more, each with its own logo) and switch editor extensions on and off.
 
@@ -61,7 +61,7 @@ Excalibur is young, so expect rough edges.
 
 ## Install (macOS)
 
-1. Download `Excalibur_0.0.5_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
+1. Download `Excalibur_0.0.6_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
 2. The first time, **right-click** Excalibur in Applications and choose **Open**, then **Open** again. If macOS still refuses, open **System Settings → Privacy & Security** and press **Open Anyway** next to Excalibur.
 
 ### "Excalibur is damaged and can't be opened"
@@ -75,7 +75,7 @@ xattr -dr com.apple.quarantine /Applications/Excalibur.app
 That command only removes the download flag. It does not change the app, so nothing is broken or corrupted by it. Then open Excalibur normally. Tips to keep it safe:
 
 - Run the command only on the app you copied into **Applications** (not on the `.dmg`), and only if you downloaded it from this repository's Releases page.
-- Check the download first if you like: `shasum -a 256 Excalibur_0.0.5_aarch64.dmg` should print the checksum listed in the release notes.
+- Check the download first if you like: `shasum -a 256 Excalibur_0.0.6_aarch64.dmg` should print the checksum listed in the release notes.
 - Do not move, rename or edit files inside the app, and copy it with Finder (drag and drop). If it still does not open, delete it and download again.
 - To confirm the app is intact: `codesign --verify --deep --strict /Applications/Excalibur.app` prints nothing when it is fine.
 

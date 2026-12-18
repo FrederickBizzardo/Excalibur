@@ -1,6 +1,8 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../../../tailwind.config.js";
+@source "../../**/*.{html,js}";
+@source not "../../monaco";
+@source not "../../vendor";
 
 @font-face {
     font-family: 'JetBrains-Regular';

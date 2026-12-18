@@ -1,28 +1,32 @@
 {
   "name": "excalibur",
-  "productName": "Excalibur",
-  "version": "0.0.5",
+  "version": "0.0.6",
+  "author": {
+    "name": "FrederickBizzardo",
+    "email": "nyembofred@gmail.com"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "esbuild": "^0.28.2",
+    "monaco-editor": "^0.58.0",
+    "tailwindcss": "^4.3.5"
+  },
   "description": "Code Editor",
+  "keywords": [],
+  "license": "MIT",
+  "productName": "Excalibur",
   "scripts": {
     "vendor": "node scripts/vendor.js",
-    "css": "tailwindcss -i ./src/assets/css/input.css -o ./src/assets/css/output.css",
+    "monaco": "node scripts/monaco.js",
+    "css": "tailwindcss -i ./src/assets/css/input.css -o ./src/assets/css/output.css --minify",
     "start": "tauri dev --no-watch",
     "dev": "tauri dev",
     "build": "tauri build",
     "tauri": "tauri"
   },
-  "keywords": [],
-  "author": {
-    "name": "FrederickBizzardo",
-    "email": "nyembofred@gmail.com"
-  },
-  "license": "MIT",
   "dependencies": {
-    "xterm": "^5.1.0",
-    "xterm-addon-fit": "^0.7.0"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2",
-    "tailwindcss": "^3.2.4"
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0"
   }
 }

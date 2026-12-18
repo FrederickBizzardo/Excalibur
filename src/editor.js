@@ -425,23 +425,6 @@
     EX.defineAccentThemes = defineAccentThemes;
 
     /* ---- TypeScript/JS service ---- */
-    // When the real TypeScript language server is running it answers completions, hovers, signature help and definitions;
-    // the editor's built-in service keeps doing diagnostics and code fixes, and answers everything if no server is available.
-    (function () {
-      const orig = monaco.editor.createWebWorker;
-      const QUIET = new Set(['getCompletionsAtPosition', 'getCompletionEntryDetails', 'getQuickInfoAtPosition', 'getSignatureHelpItems', 'getDefinitionAtPosition']);
-      const wrap = (p) => (p && typeof p === 'object' ? new Proxy(p, { get(t, k) { const v = t[k]; return QUIET.has(k) && typeof v === 'function' ? (...a) => (EX.ls && EX.ls.isReady('typescript') && !EX.ls.keepBuiltin ? Promise.resolve(undefined) : v.apply(t, a)) : v; } }) : p);
-      monaco.editor.createWebWorker = function (opts) {
-        const w = orig.call(this, opts);
-        if (!opts || !/tsWorker/.test(opts.moduleId || '')) return w;
-        return new Proxy(w, { get(t, k) {
-          const v = t[k];
-          if (k === 'getProxy') return () => v.call(t).then(wrap);
-          if (k === 'withSyncedResources') return (r) => v.call(t, r).then(wrap);
-          return typeof v === 'function' ? v.bind(t) : v;
-        } });
-      };
-    })();
     const ts = monaco.languages.typescript;
     const NODE_GLOBALS = 'declare var require: any; declare var module: any; declare var exports: any; declare var process: any; declare var global: any; declare var Buffer: any; declare var __dirname: string; declare var __filename: string;';
     [ts.javascriptDefaults, ts.typescriptDefaults].forEach((d) => {

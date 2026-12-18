@@ -13,11 +13,33 @@
     { id: 'typescript', label: 'TypeScript', langs: ['javascript', 'typescript'],
       init: () => ({ hostInfo: 'Excalibur', preferences: { includeCompletionsForModuleExports: true, includeCompletionsWithInsertText: true, includeCompletionsForImportStatements: true, includeAutomaticOptionalChainCompletions: true, allowIncompleteCompletions: true, includeCompletionsWithSnippetText: true, displayPartsForJSDoc: true } }) },
     { id: 'pyright', label: 'Python', langs: ['python'] },
-    { id: 'rust-analyzer', label: 'Rust', langs: ['rust'], marker: 'Cargo.toml', init: () => ({ checkOnSave: false, cargo: { buildScripts: { enable: false } } }) },
-    { id: 'gopls', label: 'Go', langs: ['go'], marker: 'go.mod' },
-    { id: 'clangd', label: 'C/C++', langs: ['c', 'cpp'] },
+    { id: 'jdtls', label: 'Java', langs: ['java'], marker: ['pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', '.project'], initTimeout: 180000, init: () => ({ settings: { java: { completion: { favoriteStaticMembers: [] } } }, extendedClientCapabilities: {} }) },
+    { id: 'intelephense', label: 'PHP', langs: ['php'], marker: ['composer.json'] },
+    { id: 'rust-analyzer', label: 'Rust', langs: ['rust'], marker: ['Cargo.toml'], init: () => ({ checkOnSave: false, cargo: { buildScripts: { enable: false } } }) },
+    { id: 'gopls', label: 'Go', langs: ['go'], marker: ['go.mod'] },
+    { id: 'clangd', label: 'C/C++', langs: ['c', 'cpp', 'objective-c'] },
     { id: 'solargraph', label: 'Ruby', langs: ['ruby'] },
-    { id: 'intelephense', label: 'PHP', langs: ['php'] },
+    { id: 'csharp', label: 'C#', langs: ['csharp'], marker: ['global.json'] },
+    { id: 'fsharp', label: 'F#', langs: ['fsharp'] },
+    { id: 'swift', label: 'Swift', langs: ['swift'], marker: ['Package.swift'] },
+    { id: 'dart', label: 'Dart', langs: ['dart'], marker: ['pubspec.yaml'] },
+    { id: 'kotlin', label: 'Kotlin', langs: ['kotlin'], marker: ['build.gradle.kts', 'build.gradle', 'pom.xml'] },
+    { id: 'lua', label: 'Lua', langs: ['lua'] },
+    { id: 'zig', label: 'Zig', langs: ['zig'] },
+    { id: 'terraform', label: 'Terraform', langs: ['hcl'], lspIds: { hcl: 'terraform' } },
+    { id: 'elixir', label: 'Elixir', langs: ['elixir'], marker: ['mix.exs'] },
+    { id: 'clojure', label: 'Clojure', langs: ['clojure'], marker: ['deps.edn', 'project.clj'] },
+    { id: 'haskell', label: 'Haskell', langs: ['haskell'], marker: ['stack.yaml', 'cabal.project'] },
+    { id: 'ocaml', label: 'OCaml', langs: ['ocaml'], marker: ['dune-project'] },
+    { id: 'julia', label: 'Julia', langs: ['julia'] },
+    { id: 'r', label: 'R', langs: ['r'] },
+    { id: 'scala', label: 'Scala', langs: ['scala'], marker: ['build.sbt', 'build.sc'] },
+    { id: 'perl', label: 'Perl', langs: ['perl'] },
+    { id: 'powershell', label: 'PowerShell', langs: ['powershell'] },
+    { id: 'bash', label: 'Shell', langs: ['shell'], lspIds: { shell: 'shellscript' } },
+    { id: 'yaml', label: 'YAML', langs: ['yaml'] },
+    { id: 'dockerfile', label: 'Dockerfile', langs: ['dockerfile'] },
+    { id: 'markdown', label: 'Markdown', langs: ['markdown'] },
   ];
   const auto = () => localStorage.getItem('ex.ls.auto') !== '0';
   const monacoReady = new Promise((r) => require(['vs/editor/editor.main'], () => r(window.monaco)));
@@ -25,7 +47,7 @@
   const fileUri = (p) => 'file://' + encodeURI(p).replace(/[?#]/g, encodeURIComponent);
   const dirOf = (p) => p.replace(/\/[^/]*$/, '') || '/';
   const LANG_ID = { tsx: 'typescriptreact', jsx: 'javascriptreact', mjs: 'javascript', cjs: 'javascript', mts: 'typescript', cts: 'typescript' };
-  const lspLang = (model) => { const ext = (model.uri.path.split('.').pop() || '').toLowerCase(); return LANG_ID[ext] || model.getLanguageId(); };
+  const lspLang = (model, def) => { const ext = (model.uri.path.split('.').pop() || '').toLowerCase(); const id = model.getLanguageId(); return LANG_ID[ext] || (def && def.lspIds && def.lspIds[id]) || id; };
   const defFor = (model) => DEFS.find((d) => d.langs.includes(model.getLanguageId()));
 
   // LSP CompletionItemKind -> Monaco
@@ -79,6 +101,7 @@
   function teardown(rt) {
     rt.disposables.forEach((d) => { try { d.dispose(); } catch (_) {} }); rt.disposables = [];
     Object.values(rt.pending).forEach(([, rej]) => rej(new Error('server stopped'))); rt.pending = {};
+    if (rt.restoreTs) { try { rt.restoreTs(); } catch (_) {} rt.restoreTs = null; }
     rt.docs.clear(); rt.caps = null; rt.state = 'idle';
   }
   async function stop(rt) { if (rt.state === 'idle') return; rt.state = 'stopping'; try { await EX.invoke('lsp_stop', { id: rt.sid }, { quiet: true }); } catch (_) {} teardown(rt); }
@@ -88,7 +111,7 @@
     if (rt.state !== 'ready' || model.uri.scheme !== 'file' || rt.docs.has(model.uri.toString()) || !rt.def.langs.includes(model.getLanguageId())) return;
     const uri = fileUri(model.uri.fsPath), entry = { uri, version: 1, model };
     rt.docs.set(model.uri.toString(), entry);
-    notify(rt, 'textDocument/didOpen', { textDocument: { uri, languageId: lspLang(model), version: 1, text: model.getValue() } });
+    notify(rt, 'textDocument/didOpen', { textDocument: { uri, languageId: lspLang(model, rt.def), version: 1, text: model.getValue() } });
     model.onDidChangeContent(() => { entry.version++; notify(rt, 'textDocument/didChange', { textDocument: { uri, version: entry.version }, contentChanges: [{ text: model.getValue() }] }); });
     model.onWillDispose(() => { rt.docs.delete(model.uri.toString()); notify(rt, 'textDocument/didClose', { textDocument: { uri } }); });
   }
@@ -165,6 +188,14 @@
         },
       }));
     }
+    // the editor's built-in TypeScript service keeps doing diagnostics and code fixes, but stops answering what the server answers
+    if (rt.def.id === 'typescript') {
+      const ts = monaco.languages.typescript, prev = [];
+      for (const d of [ts.typescriptDefaults, ts.javascriptDefaults]) {
+        try { const cur = Object.assign({}, d.modeConfiguration); prev.push([d, cur]); d.setModeConfiguration(Object.assign({}, cur, { completionItems: false, hovers: false, signatureHelp: false, definitions: false })); } catch (_) {}
+      }
+      rt.restoreTs = () => prev.forEach(([d, cur]) => d.setModeConfiguration(cur));
+    }
   }
 
   /* ---- lifecycle ---- */
@@ -176,14 +207,15 @@
     // some servers need the folder of the project file (Cargo.toml, go.mod), which can sit below the opened folder
     if (rt.def.marker && model.uri.scheme === 'file') {
       let d = dirOf(model.uri.fsPath);
-      for (let i = 0; i < 12 && d && d !== '/'; i++) {
-        const ok = await EX.invoke('fs_read_file', { path: d + '/' + rt.def.marker }, { quiet: true }).then(() => true, () => false);
-        if (ok) { rt.ws = d; break; }
+      search: for (let i = 0; i < 12 && d && d !== '/'; i++) {
+        for (const mk of rt.def.marker) {
+          const ok = await EX.invoke('fs_read_file', { path: d + '/' + mk }, { quiet: true }).then(() => true, () => false);
+          if (ok) { rt.ws = d; break search; }
+        }
         if (EX.root && d === EX.root) break;
         d = dirOf(d);
       }
     }
-    if (!rt.ws) { rt.state = 'idle'; return; }
     rt.state = 'starting';
     try {
       await EX.invoke('lsp_start', { id: rt.sid, server: rt.def.id, cwd: rt.ws }, { quiet: true });
@@ -202,7 +234,7 @@
             definition: { linkSupport: true },
           },
         },
-      }, 60000);
+      }, rt.def.initTimeout || 60000);
       rt.caps = res.capabilities || {};
       notify(rt, 'initialized', {});
       rt.state = 'ready'; rt.error = '';
@@ -220,6 +252,10 @@
     try {
       let st; try { st = await EX.invoke('ls_status', { id: def.id }, { quiet: true }); } catch (_) { rt.state = 'unavailable'; return; }
       if (!st.installed) {
+        if (st.can_install && st.confirm && auto() && !rt.declined) {
+          const choice = EX.modal ? await EX.modal({ title: 'Set up ' + def.label + ' IntelliSense?', text: st.label + ' is not installed. Excalibur can install it for you with: ' + st.how + '. This uses your package manager and changes your system.', buttons: [{ label: 'Not now', value: 'no' }, { label: 'Install', kind: 'primary', value: 'yes' }] }) : 'no';
+          if (choice !== 'yes') { rt.declined = true; rt.state = 'unavailable'; return; }
+        } else if (st.can_install && st.confirm && rt.declined) { rt.state = 'unavailable'; return; }
         if (!st.can_install || !auto()) {
           rt.state = 'unavailable';
           if (st.missing_tool && !rt.hinted) { rt.hinted = true; EX.toast && EX.toast((st.needs === 'node' ? 'Install Node.js' : 'Install ' + st.needs) + ' to get full ' + def.label + ' IntelliSense from your installed libraries'); }

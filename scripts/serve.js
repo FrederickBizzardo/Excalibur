@@ -14,7 +14,10 @@ const types = {
   '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2', '.map': 'application/json',
 };
 
-http.createServer((req, res) => {
+const monaco = require('./monaco.js');
+const ready = !process.env.EX_SRC && !monaco.bundled() ? monaco.build() : Promise.resolve(); // first run: bundle the editor
+
+ready.then(() => http.createServer((req, res) => {
   let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.join(root, rel);
@@ -24,4 +27,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   });
-}).listen(port, '127.0.0.1', () => console.log('serving', root, 'on http://127.0.0.1:' + port));
+}).listen(port, '127.0.0.1', () => console.log('serving', root, 'on http://127.0.0.1:' + port)));
