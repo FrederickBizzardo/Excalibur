@@ -1,5 +1,6 @@
 mod assistant;
 mod docs;
+mod langserver;
 mod updater;
 mod fs;
 mod git;
@@ -145,6 +146,13 @@ pub fn run() {
             docs::doc_fetch,
             docs::open_url,
             docs::update_check,
+            langserver::tw_status,
+            langserver::tw_install,
+            langserver::tw_remove,
+            langserver::tw_scratch,
+            langserver::lsp_start,
+            langserver::lsp_send,
+            langserver::lsp_stop,
             updater::update_download,
             updater::update_apply,
             fs::fs_read_dir,

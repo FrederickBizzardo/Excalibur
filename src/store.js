@@ -168,13 +168,16 @@
   async function install(pack) {
     busy.add(pack.id); note.delete(pack.id); render();
     state[pack.id] = true; save();
-    try { await addTypes(pack); if (pack.types) note.set(pack.id, 'Type definitions loaded'); }
+    try {
+      if (pack.id === 'tailwind' && EX.tailwind) { note.set(pack.id, await EX.tailwind.install()); }
+      else { await addTypes(pack); if (pack.types) note.set(pack.id, 'Type definitions loaded'); }
+    }
     catch (_) { note.set(pack.id, 'Installed. Type definitions need a connection, completions work offline'); }
     busy.delete(pack.id); render();
     EX.toast && EX.toast(`${pack.name} IntelliSense installed`);
   }
   function uninstall(pack) {
-    state[pack.id] = false; save(); removeTypes(pack); note.delete(pack.id); render();
+    state[pack.id] = false; save(); removeTypes(pack); if (pack.id === 'tailwind' && EX.tailwind) EX.tailwind.remove(); note.delete(pack.id); render();
     EX.toast && EX.toast(`${pack.name} removed`);
   }
   function setExt(id, on) { state[id] = !!on; save(); applyExtensions(); render(); }
@@ -208,7 +211,7 @@
     docker: { about: 'Docker packages applications into containers. The pack adds Dockerfile, multi-stage build, healthcheck and Compose snippets.', prereq: ['Docker Desktop or Docker Engine'], start: ['docker build -t app .', 'docker run --rm -p 8080:8080 app'] },
     kubernetes: { about: 'Kubernetes orchestrates containers at scale. The pack adds Deployment, Service, Ingress, ConfigMap and probe snippets.', prereq: ['kubectl and a cluster (minikube, kind or a cloud cluster)'], start: ['kubectl apply -f deployment.yaml'] },
     terraform: { about: 'Terraform describes infrastructure as code in HCL. Files use the .tf extension.', prereq: ['Terraform CLI'], start: ['terraform init', 'terraform plan'] },
-    tailwind: { about: 'Tailwind CSS is a utility-first CSS framework. The pack adds directives and common utility combinations.', prereq: ['Node.js and a build step (Vite, Next.js or the Tailwind CLI)'], start: ['npm install -D tailwindcss'] },
+    tailwind: { about: 'Tailwind CSS is a utility-first CSS framework. This pack runs Tailwind Labs\u2019 official language server (`@tailwindcss/language-server`, the engine behind their own VS Code extension). Installing downloads it with npm (Node.js is required; without it a reduced offline mode built from Tailwind\u2019s published default theme is used). It reads your project\u2019s tailwind.config, so custom colours and plugins appear too. Inside class="", className="", clsx()/cn() calls and @apply you get completions with colour swatches and the generated CSS, plus hover that shows what a class does (including variants like md:hover:). Once downloaded it works offline.', prereq: ['Node.js and a build step (Vite, Next.js or the Tailwind CLI)'], start: ['npm install -D tailwindcss'] },
     pytest: { about: 'pytest is the standard Python test runner: fixtures, parametrisation and clean assertions.', prereq: ['Python 3.8+ and pip'], start: ['pip install pytest', 'pytest'] },
     numpy: { about: 'NumPy provides fast n-dimensional arrays and numerical routines for Python.', prereq: ['Python 3.9+ and pip'], start: ['pip install numpy'] },
     pandas: { about: 'pandas offers DataFrames for data analysis and cleaning in Python.', prereq: ['Python 3.9+ and pip'], start: ['pip install pandas'] },
@@ -334,7 +337,7 @@
         },
       });
     }, null, 'store completions'));
-    PACKS.filter((p) => isOn(p.id)).forEach((p) => addTypes(p).catch(() => {}));
+    PACKS.filter((p) => isOn(p.id)).forEach((p) => (p.id === 'tailwind' ? null : addTypes(p).catch(() => {})));
     const ready = () => { if (EX.editor) applyExtensions(); else setTimeout(ready, 200); };
     ready();
   });
