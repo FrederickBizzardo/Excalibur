@@ -37,6 +37,8 @@ Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) 
 
 **Everything else you need to stay in the editor.** A file explorer with drag and drop and per-type icons, a real terminal (xterm.js on a native PTY), a Git panel (status, stage, commit, push, pull, branches, init), a Run button that checks your toolchain first and tells you what to install if something is missing, Spotlight (dim everything except the block you are in), and Insight (size and complexity above each function).
 
+**Themes and Settings.** A welcome screen on first launch lets you pick a dark or light look (the light theme is a soft grey that carries through the whole window), an accent colour, your main language and a few editor options. Everything can be changed later in **Settings** (`⌘,` / `Ctrl+,`), which is organised into Appearance, Editor, IntelliSense, Terminal and General.
+
 **Updates.** Excalibur checks the project's GitHub releases once a day (and from the Excalibur menu, *Check for Updates…*) and tells you when a newer version is available. Installing is manual for now: download it from the releases page.
 
 ### Roadmap
@@ -50,7 +52,7 @@ Excalibur is young, so expect rough edges.
 
 ## Install (macOS)
 
-1. Download `Excalibur_0.0.1_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
+1. Download `Excalibur_0.0.2_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
 2. The first time, **right-click** Excalibur in Applications and choose **Open**, then **Open** again. If macOS still refuses, open **System Settings → Privacy & Security** and press **Open Anyway** next to Excalibur.
 
 ### "Excalibur is damaged and can't be opened"
@@ -64,7 +66,7 @@ xattr -dr com.apple.quarantine /Applications/Excalibur.app
 That command only removes the download flag. It does not change the app, so nothing is broken or corrupted by it. Then open Excalibur normally. Tips to keep it safe:
 
 - Run the command only on the app you copied into **Applications** (not on the `.dmg`), and only if you downloaded it from this repository's Releases page.
-- Check the download first if you like: `shasum -a 256 Excalibur_0.0.1_aarch64.dmg` should print the checksum listed in the release notes.
+- Check the download first if you like: `shasum -a 256 Excalibur_0.0.2_aarch64.dmg` should print the checksum listed in the release notes.
 - Do not move, rename or edit files inside the app, and copy it with Finder (drag and drop). If it still does not open, delete it and download again.
 - To confirm the app is intact: `codesign --verify --deep --strict /Applications/Excalibur.app` prints nothing when it is fine.
 
@@ -97,6 +99,7 @@ bun run css      # rebuild Tailwind CSS
 | ⌘/Ctrl + W | Close tab |
 | ⌘/Ctrl + B | Toggle explorer |
 | ⌘/Ctrl + J | Toggle terminal |
+| ⌘/Ctrl + , | Settings |
 | ⇧⌘/Ctrl+Shift + L | Toggle the Learn panel |
 | F5 | Run the current file |
 

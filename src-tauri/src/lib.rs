@@ -30,6 +30,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         let app_menu = SubmenuBuilder::new(app, "Excalibur")
             .about(None)
             .item(&item(app, "check-updates", "Check for Updates…", None)?)
+            .item(&item(app, "open-settings", "Settings…", Some("CmdOrCtrl+,"))?)
             .separator()
             .hide()
             .hide_others()

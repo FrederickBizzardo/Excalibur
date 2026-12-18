@@ -2,10 +2,12 @@
 <html>
   <head>
     <meta charset="UTF-8" />
+    <script>try{var __s=JSON.parse(localStorage.getItem('ex.settings')||'{}'),__t=__s.theme||'dark';if(__t==='system')__t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=__t}catch(e){}</script>
     <title>Excalibur</title>
     <script>try{if(sessionStorage.getItem('pt')){document.documentElement.classList.add('pt-cover');sessionStorage.removeItem('pt')}}catch(e){}</script>
     <link href="assets/css/output.css" rel="stylesheet">
     <link href="assets/css/app.css" rel="stylesheet">
+    <link href="assets/css/welcome.css" rel="stylesheet">
   </head>
   <body class="font-JetBrains bg-drakGray text-white">
     <div id="topbar" class="select-none h-42px p-1new5 w-full border border-lightGray border-x-0" style="display:flex;align-items:center;">
@@ -37,6 +39,7 @@
     </div>
 
     <script src="core.js"></script>
+    <script src="welcome.js"></script>
     <script>
       (function () {
         const KEY = 'ex.recent';
@@ -81,6 +84,7 @@
           else if (id === 'open-folder') openFolder(center());
           else if (id === 'git-clone') clone(center());
           else if (id === 'check-updates') EX.checkUpdates(true);
+          else if (id === 'open-settings') EX.navigate('textEditor.html?settings=1', center());
         });
 
         const recent = read();

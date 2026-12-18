@@ -319,7 +319,7 @@
       { token: 'type.identifier', foreground: C.type },
     ];
     const symbol = (n, c) => ({ [`symbolIcon.${n}Foreground`]: '#' + c });
-    monaco.editor.defineTheme('excalibur', {
+    const DARK_THEME = {
       base: 'vs-dark',
       inherit: true,
       rules,
@@ -394,7 +394,29 @@
         ...symbol('typeParameter', C.type), ...symbol('operator', C.control), ...symbol('event', C.modifier),
         ...symbol('folder', '8A8A8A'), ...symbol('namespace', C.control),
       },
+    };
+    monaco.editor.defineTheme('excalibur', DARK_THEME);
+
+    // Light theme: derived from the dark one so the two always stay in step. Greys are reflected, bright syntax colours
+    // are deepened so they read on a light background.
+    const hsl = (hex) => { const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, sat = 0; if (d) { sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, sat, l]; };
+    const rgbHex = (h, sat, l) => { const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p = 2 * l - q; const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''); };
+    const lightHex = (raw, fg) => {
+      const m = /^#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(raw); if (!m) return raw;
+      const [h, sat, l] = hsl('#' + m[1]); const a = m[2] || '';
+      if (sat < 0.14) return '#' + rgbHex(0.65, 0.05, Math.min(0.97, Math.max(0.05, 1.065 - l))) + a;
+      if (!fg || l <= 0.55) return '#' + m[1] + a;
+      return '#' + rgbHex(h, Math.min(1, sat * 0.8), Math.min(0.55, Math.max(0.34, 0.54 - 0.45 * (l - 0.55)))) + a;
+    };
+    const LIGHT_COLORS = {};
+    Object.entries(DARK_THEME.colors).forEach(([k, v]) => { LIGHT_COLORS[k] = lightHex(v, /Foreground$|foreground/.test(k) && !/Background/.test(k)); });
+    Object.assign(LIGHT_COLORS, { 'editor.background': '#e5e6e8', 'editorGutter.background': '#e5e6e8', 'editor.lineHighlightBackground': '#dcdde1', 'minimap.background': '#e5e6e8', 'editorCursor.foreground': '#7a56e0', 'editor.selectionBackground': '#c9c2ee', 'editor.inactiveSelectionBackground': '#d6d3ea', 'editorLineNumber.foreground': '#9b9ca4', 'editorLineNumber.activeForeground': '#4a4b55', 'editorIndentGuide.background1': '#d3d4d9', 'editorIndentGuide.activeBackground1': '#b4b5bd', 'editorWidget.background': '#eeeef0', 'editorSuggestWidget.background': '#eeeef0', 'editorHoverWidget.background': '#eeeef0', 'editorSuggestWidget.selectedBackground': '#dcdbf0', 'input.background': '#e2e3e6' });
+    monaco.editor.defineTheme('excalibur-light', {
+      base: 'vs', inherit: true,
+      rules: DARK_THEME.rules.map((r) => ({ ...r, foreground: r.foreground ? lightHex('#' + r.foreground, true).slice(1) : r.foreground })),
+      colors: LIGHT_COLORS,
     });
+    EX.monacoTheme = () => (EX.theme() === 'light' ? 'excalibur-light' : 'excalibur');
 
     /* ---- TypeScript/JS service ---- */
     const ts = monaco.languages.typescript;
@@ -497,10 +519,10 @@
     function applyLanguage(id) {
       const plain = id === 'plaintext';
       editor.updateOptions({
-        quickSuggestions: plain ? false : { other: true, comments: false, strings: ['html', 'css', 'json'].includes(id) },
+        quickSuggestions: plain || !EX.settings.get('suggestions') ? false : { other: true, comments: false, strings: ['html', 'css', 'json'].includes(id) },
         suggestOnTriggerCharacters: !plain,
         wordBasedSuggestions: 'off', // only the selected language's own completions
-        parameterHints: { enabled: !plain },
+        parameterHints: { enabled: !plain && !!EX.settings.get('parameterHints') },
         acceptSuggestionOnEnter: plain ? 'off' : 'on',
         tabCompletion: plain ? 'off' : 'on',
         snippetSuggestions: 'top',
@@ -521,7 +543,7 @@
     /* ------------------------------------------------------------ editor */
     editor = monaco.editor.create($('#container'), {
       model: null,
-      theme: 'excalibur',
+      theme: EX.monacoTheme(),
       fontFamily: 'JetBrains-Regular, monospace',
       fontSize: 12,
       fontLigatures: true,
@@ -546,6 +568,28 @@
       hideCursorInOverviewRuler: true,
     });
     EX.editor = editor;
+    EX.LANGS = LANGS;
+
+    /* ------------------------------------------------------------ settings -> editor */
+    function applySettings() {
+      const S = EX.settings;
+      monaco.editor.setTheme(EX.monacoTheme());
+      editor.updateOptions({
+        fontSize: S.get('fontSize'),
+        lineHeight: Math.round(S.get('fontSize') * S.get('lineSpacing')),
+        lineNumbers: S.get('lineNumbers') === 'off' ? 'off' : S.get('lineNumbers') === 'relative' ? 'relative' : 'on',
+        tabSize: S.get('tabSize'),
+        detectIndentation: false,
+        cursorStyle: S.get('cursorStyle'),
+        fontLigatures: !!S.get('ligatures'),
+      });
+      if (active && !active.page) applyLanguage(active.model.getLanguageId());
+    }
+    EX.applyEditorSettings = applySettings;
+    setTimeout(applySettings, 0);
+    EX.settings.onChange(() => applySettings());
+    document.addEventListener('ex-theme', () => { monaco.editor.setTheme(EX.monacoTheme()); });
+    window.addEventListener('blur', () => { if (EX.settings.get('autoSave') === 'onBlur') tabs.forEach((t) => { if (t.dirty && t.path && !t.page) save(t); }); });
 
     /* ------------------------------------------------------------ tabs */
     const tabsEl = $('#tabs');
@@ -598,6 +642,7 @@
         const d = model.getAlternativeVersionId() !== t.saved;
         if (d !== t.dirty) { t.dirty = d; renderTab(t); }
         queueLint(t);
+        if (EX.settings.get('autoSave') === 'afterDelay' && t.path && !t.page) { clearTimeout(t.autoTimer); t.autoTimer = setTimeout(() => { if (t.dirty) save(t); }, 1000); }
       });
       tabs.push(t);
       renderTab(t);
@@ -667,7 +712,8 @@
 
     function newUntitled() {
       const n = tabs.filter((t) => !t.path && !t.page).length + 1;
-      const t = makeTab({ path: null, content: '', name: n === 1 ? 'Untitled' : 'Untitled ' + n, language: 'plaintext' });
+      const dl = EX.settings.get('defaultLang');
+      const t = makeTab({ path: null, content: '', name: n === 1 ? 'Untitled' : 'Untitled ' + n, language: LANGS.some((l) => l.id === dl) ? dl : 'plaintext' });
       activate(t);
       return t;
     }
@@ -1175,6 +1221,7 @@
     EX.onMenu(async (id) => {
       switch (id) {
         case 'check-updates': return EX.checkUpdates(true);
+        case 'open-settings': return EX.openSettings && EX.openSettings();
         case 'new-file': return newUntitled();
         case 'open-file': return openFilePicker();
         case 'open-folder': return EX.pickFolder();

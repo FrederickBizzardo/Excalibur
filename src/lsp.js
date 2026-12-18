@@ -39,7 +39,7 @@
       monaco.languages.registerHoverProvider(lang, {
         provideHover(model, pos) {
           const w = model.getWordAtPosition(pos);
-          if (!w || !EX.hoverDocs) return null;
+          if (!w || !EX.hoverDocs || EX.settings.get('hoverDocs') === false) return null;
           // not inside a string or a comment
           let tokType = '';
           try {

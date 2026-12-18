@@ -2,6 +2,7 @@
 <html>
   <head>
     <meta charset="UTF-8" />
+    <script>try{var __s=JSON.parse(localStorage.getItem('ex.settings')||'{}'),__t=__s.theme||'dark';if(__t==='system')__t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=__t}catch(e){}</script>
     <title>Excalibur</title>
     <script>try{if(sessionStorage.getItem('pt')){document.documentElement.classList.add('pt-cover');sessionStorage.removeItem('pt')}}catch(e){}</script>
     <link href="assets/css/output.css" rel="stylesheet">
@@ -27,6 +28,9 @@
         <button id="runBtn" class="run-btn" data-show="false" tabindex="-1" title="Run (F5)">
           <svg viewBox="0 0 16 16"><path d="M5 3.3v9.4a.6.6 0 0 0 .9.5l7.5-4.7a.6.6 0 0 0 0-1L5.9 2.8a.6.6 0 0 0-.9.5z"/></svg>
           <span id="runLabel">Run</span>
+        </button>
+        <button id="openSettings" class="tb-btn" title="Settings (⌘,)">
+          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>
         </button>
         <button id="toggleAssistant" class="tb-btn" aria-pressed="false" title="Learn: lessons and official docs (⇧⌘L)">
           <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M9.8 3v10"/><rect class="fill" x="10.4" y="3.6" width="3" height="8.8" rx="1.4"/></svg>
@@ -162,5 +166,6 @@
     <script src="assistant.js"></script>
     <script src="hoverdocs.js"></script>
     <script src="lsp.js"></script>
+    <script src="settings.js"></script>
   </body>
 </html>

@@ -124,7 +124,7 @@
   };
   const busy = new Set();
   const note = new Map(); // pack id -> status text
-  EX.store = { isOn, packs: PACKS, extensions: EXTS, tools: TOOLS, iconUrl: (p) => 'assets/icons/frameworks/' + p.icon };
+  EX.store = { isOn, setExt: (id, on) => setExt(id, on), packs: PACKS, extensions: EXTS, tools: TOOLS, iconUrl: (p) => 'assets/icons/frameworks/' + p.icon };
 
   /* ------------------------------------------------------------------ effects */
   function applyExtensions() {
@@ -177,6 +177,7 @@
     state[pack.id] = false; save(); removeTypes(pack); note.delete(pack.id); render();
     EX.toast && EX.toast(`${pack.name} removed`);
   }
+  function setExt(id, on) { state[id] = !!on; save(); applyExtensions(); render(); }
   function toggleExt(e) { state[e.id] = !isOn(e.id); save(); applyExtensions(); render(); }
 
 

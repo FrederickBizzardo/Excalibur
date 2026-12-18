@@ -20,6 +20,15 @@
   const ready = new Promise((r) => { onReady = r; });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  function termTheme() {
+    const light = EX.theme() === 'light';
+    return light
+      ? { background: '#e5e6e8', foreground: '#34353c', cursor: '#7a56e0', cursorAccent: '#e5e6e8', selectionBackground: '#c9c2ee', black: '#34353c', brightBlack: '#6c6d76', red: '#c8323c', green: '#2f7d2a', yellow: '#946b00', blue: '#2b5fd0', magenta: '#a23c86', cyan: '#12787f', white: '#8a8b94', brightWhite: '#1c1c1f' }
+      : { background: '#292929', foreground: '#ACACAC', cursor: '#B79CFF', cursorAccent: '#292929', selectionBackground: '#4A4A4A' };
+  }
+  document.addEventListener('ex-theme', () => { if (term) term.options.theme = termTheme(); });
+  EX.settings.onChange(() => { if (term) { term.options.fontSize = EX.settings.get('termFont'); term.options.cursorBlink = !!EX.settings.get('termBlink'); refit(); } });
+
   function visible() { return pane.dataset.open === 'true'; }
 
   function refit() {
@@ -95,16 +104,10 @@
       term = new Terminal({
         fontFamily: "JetBrains-Regular, 'MesloLGS NF', 'MesloLGS Nerd Font', 'JetBrainsMono Nerd Font', 'JetBrainsMono NF', 'FiraCode Nerd Font', 'Hack Nerd Font', 'CaskaydiaCove Nerd Font', '0xProto Nerd Font Mono', 'Symbols Nerd Font Mono', monospace",
         allowTransparency: false,
-        fontSize: 12,
-        cursorBlink: true,
+        fontSize: EX.settings.get('termFont'),
+        cursorBlink: !!EX.settings.get('termBlink'),
         allowProposedApi: true,
-        theme: {
-          background: '#292929',
-          foreground: '#ACACAC',
-          cursor: '#B79CFF',
-          cursorAccent: '#292929',
-          selectionBackground: '#4A4A4A',
-        },
+        theme: termTheme(),
       });
       fit = new FitAddon.FitAddon();
       term.loadAddon(fit);
@@ -148,7 +151,7 @@
 
   // restore last visibility (default: open)
   let open = true;
-  try { open = localStorage.getItem('ex.term.open') !== 'false'; } catch (_) {}
+  try { open = EX.settings.get('termOpen') && localStorage.getItem('ex.term.open') !== 'false'; } catch (_) {}
   pane.dataset.open = String(open);
   btn.setAttribute('aria-pressed', String(open));
   if (open) document.addEventListener('DOMContentLoaded', () => setTimeout(start, 650));

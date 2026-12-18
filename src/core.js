@@ -6,6 +6,70 @@
   const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
   EX.reduce = reduce;
 
+  /* ---------------------------------------------------------------- settings and theme (shared by every page) */
+  const SETTINGS_KEY = 'ex.settings';
+  const DEFAULTS = {
+    theme: 'dark', accent: '#b79cff', motion: 'full',
+    fontSize: 12, lineSpacing: 1.67, lineNumbers: 'on', tabSize: 4, cursorStyle: 'line', ligatures: true, autoSave: 'off', formatOnSave: false, defaultLang: 'plaintext',
+    suggestions: true, parameterHints: true, hoverDocs: true,
+    termFont: 12, termBlink: true, termOpen: true,
+    autoUpdates: true,
+  };
+  let settings = { ...DEFAULTS };
+  try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch (_) {}
+  const listeners = new Set();
+  const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {} };
+  const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  function lightInk(hex) { // the same accent, deepened so it reads as text on a light background
+    let [r, g, b] = hex2rgb(hex).map((v) => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, sat = 0;
+    if (d) {
+      sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h /= 6;
+    }
+    const l2 = Math.min(0.55, Math.max(0.34, 0.54 - 0.45 * (l - 0.55)));
+    sat = Math.min(1, sat * 0.72);
+    const q = l2 < 0.5 ? l2 * (1 + sat) : l2 + sat - l2 * sat, p = 2 * l2 - q;
+    const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    return '#' + [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  }
+  const systemLight = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  const effectiveTheme = () => (settings.theme === 'system' ? (systemLight() ? 'light' : 'dark') : settings.theme === 'light' ? 'light' : 'dark');
+  function applyTheme() {
+    const t = effectiveTheme();
+    const root = document.documentElement;
+    root.dataset.theme = t;
+    root.dataset.motion = settings.motion;
+    const a = (settings.accent || DEFAULTS.accent).toLowerCase();
+    if (a === DEFAULTS.accent) ['--accent', '--kb79cff', '--ktb79cff'].forEach((k) => root.style.removeProperty(k));
+    else {
+      root.style.setProperty('--accent', a); root.style.setProperty('--kb79cff', a);
+      root.style.setProperty('--ktb79cff', t === 'light' ? lightInk(a) : a);
+    }
+    try { const w = window.__TAURI__ && window.__TAURI__.window; if (w) w.getCurrentWindow().setTheme(t).catch(() => {}); } catch (_) {}
+    document.dispatchEvent(new CustomEvent('ex-theme', { detail: t }));
+  }
+  EX.settings = {
+    defaults: DEFAULTS,
+    get: (k) => settings[k],
+    all: () => ({ ...settings }),
+    set(k, v) {
+      if (typeof k === 'object') Object.assign(settings, k); else settings[k] = v;
+      saveSettings();
+      if (typeof k === 'object' || ['theme', 'accent', 'motion'].includes(k)) applyTheme();
+      listeners.forEach((f) => { try { f(k, v); } catch (_) {} });
+    },
+    reset() { settings = { ...DEFAULTS }; saveSettings(); applyTheme(); listeners.forEach((f) => { try { f('*'); } catch (_) {} }); },
+    onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
+    theme: effectiveTheme,
+    applyTheme,
+  };
+  EX.theme = effectiveTheme;
+  applyTheme();
+  try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); }); } catch (_) {}
+
   /* ---------------------------------------------------------------- Tauri API (read lazily) */
   // Every backend call goes through here: failures become readable messages (and a toast unless the caller handles it)
   // instead of silent unhandled rejections.
@@ -421,7 +485,7 @@
   // quietly look once a day
   window.addEventListener('load', () => {
     let last = 0; try { last = +localStorage.getItem('ex.update.checked') || 0; } catch (_) {}
-    if (window.__TAURI__ && Date.now() - last > 864e5) setTimeout(() => EX.checkUpdates(false), 6000);
+    if (window.__TAURI__ && EX.settings.get('autoUpdates') && Date.now() - last > 864e5) setTimeout(() => EX.checkUpdates(false), 6000);
   });
 
   /* ---------------------------------------------------------------- native menu events */
