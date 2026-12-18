@@ -629,6 +629,7 @@
     try { localStorage.setItem('ex.sb.open', String(open)); } catch (_) {}
   }
   toggleBtn.addEventListener('click', () => setSidebar(sidebar.dataset.open !== 'true'));
+  EX.fileIcon = fileIcon;
   EX.explorer = {
     open: openFolder, close: closeFolder, addLoose, refresh, revealNew, reveal: (p) => { select(p); nodeFor(p)?.scrollIntoView({ block: 'nearest' }); },
     toggle: () => setSidebar(sidebar.dataset.open !== 'true'), startCreate, select,

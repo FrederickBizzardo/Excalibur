@@ -574,7 +574,15 @@
         tabsEl.appendChild(t.el);
       }
       t.el.querySelector('.tab-name').textContent = t.name;
-      if (t.page && t.page.icon && !t.el.querySelector('.tab-ic')) t.el.insertAdjacentHTML('afterbegin', '<span class="tab-ic">' + t.page.icon + '</span>');
+      if (t.page && t.page.icon) { if (!t.el.querySelector('.tab-ic')) t.el.insertAdjacentHTML('afterbegin', '<span class="tab-ic">' + t.page.icon + '</span>'); }
+      else if (EX.fileIcon) {
+        // the file's own logo: by its name, or by the language's usual extension while it is still untitled
+        const lang = t.model && !t.model.isDisposed() ? t.model.getLanguageId() : 'plaintext';
+        const nm = /\.[^./\\]+$/.test(t.name) || /^(Dockerfile|Makefile|Gemfile|Rakefile)/i.test(t.name) ? t.name : t.name + '.' + (t.ext || (lang === 'plaintext' ? 'txt' : DEFAULT_EXT[lang]) || 'txt');
+        const html = EX.fileIcon(nm);
+        const old = t.el.querySelector('.tab-ic');
+        if (!old || old.dataset.n !== nm) { if (old) old.remove(); t.el.insertAdjacentHTML('afterbegin', '<span class="tab-ic" data-n="' + nm.replace(/"/g, '') + '">' + html + '</span>'); }
+      }
       t.el.classList.toggle('page', !!t.page);
       t.el.title = t.path || t.name;
       t.el.classList.toggle('dirty', t.dirty);
@@ -613,6 +621,7 @@
       countProblems();
       if (!t.page) editor.focus();
     }
+    document.addEventListener('ex-lang', () => { if (active && !active.page) renderTab(active); });
     function showPage(t) {
       const isPage = !!(t && t.page);
       if (isPage) {

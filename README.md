@@ -48,6 +48,26 @@ Excalibur is a native desktop code editor built with [Tauri](https://tauri.app) 
 
 Excalibur is young, so expect rough edges.
 
+## Install (macOS)
+
+1. Download `Excalibur_0.0.1_aarch64.dmg` from the [Releases page](https://github.com/FrederickBizzardo/Excalibur/releases), open it and drag **Excalibur** into **Applications**.
+2. The first time, **right-click** Excalibur in Applications and choose **Open**, then **Open** again. If macOS still refuses, open **System Settings → Privacy & Security** and press **Open Anyway** next to Excalibur.
+
+### "Excalibur is damaged and can't be opened"
+
+This message does not mean the file is corrupt. macOS marks every app downloaded from the internet with a quarantine flag, and apps that Apple has not notarised (a paid developer programme Excalibur does not have yet) can be refused. The app is signed ad hoc, so you can clear the flag safely yourself:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Excalibur.app
+```
+
+That command only removes the download flag. It does not change the app, so nothing is broken or corrupted by it. Then open Excalibur normally. Tips to keep it safe:
+
+- Run the command only on the app you copied into **Applications** (not on the `.dmg`), and only if you downloaded it from this repository's Releases page.
+- Check the download first if you like: `shasum -a 256 Excalibur_0.0.1_aarch64.dmg` should print the checksum listed in the release notes.
+- Do not move, rename or edit files inside the app, and copy it with Finder (drag and drop). If it still does not open, delete it and download again.
+- To confirm the app is intact: `codesign --verify --deep --strict /Applications/Excalibur.app` prints nothing when it is fine.
+
 ## Open source and contributing
 
 Excalibur is free and open source under the [MIT License](LICENSE). Everyone is welcome to use it, learn from it, fork it and make it better.
