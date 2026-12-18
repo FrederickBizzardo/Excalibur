@@ -4,6 +4,9 @@
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const EASE_IO = 'cubic-bezier(.76,0,.24,1)';
   const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
+  // macOS draws the window buttons over our own top bar (no separate title bar): leave room for them and let the bar drag the window
+  try { if (/Mac/i.test(navigator.platform) && window.__TAURI__) document.documentElement.classList.add('mac'); } catch (_) {}
+  document.addEventListener('DOMContentLoaded', () => { ['#topbar', '#tabs', '.tb-right'].forEach((s) => { const e = document.querySelector(s); if (e) e.setAttribute('data-tauri-drag-region', ''); }); });
   EX.reduce = reduce; // (the Settings "Reduced" choice is applied through html[data-motion] and EX.settings.get('motion'))
 
   /* ---------------------------------------------------------------- settings and theme (shared by every page) */

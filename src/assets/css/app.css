@@ -1126,3 +1126,52 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
   transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
 }
+
+/* ================================================================ title bar merged into the top bar (macOS) */
+html.mac #topbar { padding-left: 88px !important; padding-right: 10px !important; height: 44px !important; align-items: center; border-top: 0 !important; background: var(--bg-deep) !important; }
+html.mac #topbar .tb-btn, html.mac #topbar .tab, html.mac #topbar .run-btn { -webkit-app-region: no-drag; }
+html.mac #tabs { height: 100%; }
+html.mac #topbar { box-shadow: 0 1px 0 var(--line-soft); }
+html[data-theme="light"].mac #topbar { background: #dcdde0 !important; }
+html.mac .wl-top { padding-left: 96px; }
+
+/* ================================================================ refined top bar: compact icon buttons, calm tabs, accent underline */
+#topbar { position: relative; gap: 2px; }
+#topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent) 18%, color-mix(in srgb, var(--accent) 22%, transparent) 60%, transparent); opacity: .7; }
+#topbar .tb-btn { width: 30px; height: 30px; aspect-ratio: 1; padding: 0; margin: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text); transition: background-color .25s, color .25s, border-color .25s, transform .3s var(--ease-spring); }
+#topbar .tb-btn:hover { background: var(--raise); color: var(--text-hi); transform: translateY(-1px); }
+#topbar .tb-btn:active { transform: scale(.9); }
+#topbar .tb-btn svg { width: 15px; height: 15px; }
+#topbar .tb-btn:hover svg { transform: scale(1.08); }
+#topbar .tb-btn img { width: 100%; height: 100%; padding: 7px; }
+#topbar .tb-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ktb79cff); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+#topbar .tb-btn[aria-pressed="false"] { background: transparent; border-color: transparent; }
+#topbar .tb-btn[aria-pressed="false"]:hover { background: var(--raise); }
+#toggleSidebar { margin-right: 12px !important; position: relative; }
+#toggleSidebar::after { content: ""; position: absolute; right: -8px; top: 7px; bottom: 7px; width: 1px; background: var(--line-soft); }
+#tabs { gap: 3px; padding: 0 2px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%); }
+#tabs .tab { height: 32px; align-self: center; position: relative; border: 0; border-radius: 9px; padding: 0 6px 0 10px; background: transparent; color: var(--text); font-size: 12px; transition: background-color .25s, color .25s, box-shadow .3s; }
+#tabs .tab:hover { background: color-mix(in srgb, var(--raise) 75%, transparent); color: var(--text-hi); }
+#tabs .tab.active { background: var(--raise); color: var(--text-hi); box-shadow: inset 0 1px 0 rgba(var(--ov), .05), 0 6px 16px -10px rgba(0, 0, 0, .6); }
+#tabs .tab.active::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #4ea8ff)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent); animation: ex-tab-line .5s var(--ease-out) both; }
+@keyframes ex-tab-line { from { transform: scaleX(0); } }
+#tabs .tab .tab-x { width: 18px; height: 18px; border-radius: 6px; opacity: 0; transform: scale(.7); transition: opacity .2s, transform .3s var(--ease-spring), background-color .2s; }
+#tabs .tab:hover .tab-x, #tabs .tab.active .tab-x, #tabs .tab.dirty .tab-x { opacity: 1; transform: none; }
+#newTab { width: 28px !important; height: 28px !important; margin-left: 6px !important; border-radius: 50% !important; border: 1px dashed var(--line-soft) !important; }
+#newTab:hover { border-color: var(--accent) !important; color: var(--ktb79cff) !important; background: color-mix(in srgb, var(--accent) 12%, transparent) !important; }
+.tb-right { gap: 3px; margin-left: 10px; position: relative; padding-left: 12px; }
+.tb-right::before { content: ""; position: absolute; left: 3px; top: 50%; height: 18px; width: 1px; margin-top: -9px; background: var(--line-soft); }
+.run-btn { height: 28px; border-radius: 999px; font-size: 11.5px; letter-spacing: .02em; background: linear-gradient(135deg, color-mix(in srgb, var(--lc) 26%, transparent), color-mix(in srgb, var(--lc) 10%, transparent)); }
+.run-btn[data-show="true"] { margin-right: 6px; box-shadow: 0 6px 18px -10px var(--lc); }
+
+/* the Run button: an endlessly flowing backdrop, only while the current language can be run */
+@property --run-glow { syntax: "<number>"; inherits: false; initial-value: 0; }
+.run-btn[data-show="true"] {
+  background-image: linear-gradient(100deg, color-mix(in srgb, var(--lc) 30%, transparent), color-mix(in srgb, var(--lc) 9%, transparent) 50%, color-mix(in srgb, var(--lc) 30%, transparent));
+  background-size: 220px 100%; background-repeat: repeat-x;
+  animation: ex-run-flow 3.4s linear infinite, ex-run-glow 3.4s ease-in-out infinite;
+}
+.run-btn[data-show="true"]:hover { animation-duration: 1.6s, 1.6s; }
+@keyframes ex-run-flow { from { background-position-x: 0; } to { background-position-x: 220px; } }
+@keyframes ex-run-glow { 0%, 100% { box-shadow: 0 6px 16px -12px var(--lc); } 50% { box-shadow: 0 8px 22px -8px var(--lc); } }
+.run-btn[data-show="false"] { animation: none; }
