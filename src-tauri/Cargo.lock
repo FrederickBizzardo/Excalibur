@@ -718,7 +718,7 @@ dependencies = [
 
 [[package]]
 name = "excalibur"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "portable-pty",
  "serde",
